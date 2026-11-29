@@ -4,6 +4,8 @@ A lightweight, cross-platform **Rust** backup agent and local monitoring dashboa
 
 It wraps the `restic` CLI to run encrypted, deduplicated backups, parses Restic's real-time JSON progress stream, records every backup run into a local **SQLite** database, and serves a single-binary **Web Monitoring Dashboard** at `http://localhost:8080`.
 
+<img width="945" height="433" alt="image" src="https://github.com/user-attachments/assets/618b9392-fa49-494a-8e92-dd795f1d60f7" />
+
 ---
 
 ## Features
