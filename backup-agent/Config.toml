@@ -1,0 +1,17 @@
+[repository]
+# Lokasi penyimpanan hasil backup (repositori restic)
+path = "C:/test_repo"
+password = "password_rahasia_123"
+
+[backup]
+# Daftar folder yang ingin di-backup
+sources = [
+    "C:/test_source"
+]
+
+# Daftar folder/file yang diabaikan (opsional)
+excludes = [
+    "node_modules",
+    ".git",
+    "*.tmp"
+]

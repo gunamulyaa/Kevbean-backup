@@ -1,0 +1,72 @@
+Untuk membangun Local Backup Agent & Monitoring Dashboard menggunakan Rust dan Restic di laptop Anda (baik saat masih di Windows maupun setelah pindah ke Linux nanti), berikut adalah persiapan lingkungan pengembangan (environment) dan roadmap pengerjaannya agar terstruktur dan tidak membingungkan.
+
+Bagian 1: Persiapan Sebelum Mulai (Prerequisites)
+
+1. Lingkungan Rust (Toolchain):
+	• Instal rustup, rustc, dan cargo (bisa diinstal di Windows sekarang, dan kodenya tetap kompatibel saat Anda pindah ke Linux nanti).
+	• Editor/IDE: VS Code dengan ekstensi rust-analyzer (wajib untuk auto-complete dan pengecekan tipe data) serta ekstensi SQLite Viewer untuk melihat isi database lokal.
+2. Engine CLI Backup:
+	• Instal Restic di sistem Anda dan pastikan perintah restic sudah terdaftar di PATH terminal (coba ketik restic version di terminal untuk memastikan).
+3. Target Penyimpanan Uji Coba (Sandbox):
+	• Jangan langsung mengetes kode pada hard disk utama atau data penting! Siapkan dua folder sementara di laptop Anda untuk simulasi:
+		• C:\test_source (atau /tmp/test_source): Isi dengan beberapa file acak.
+		• C:\test_repo (atau /tmp/test_repo): Inisialisasi sebagai repositori Restic dengan perintah restic init -r ./test_repo.
+4. Daftar Crates (Library Rust) Utama:
+	• tokio: Async runtime untuk menjalankan proses backup dan web server secara bersamaan tanpa saling memblokir.
+	• serde & serde_json: Untuk membaca dan mengolah output JSON dari Restic serta konfigurasi file (.toml).
+	• axum: Framework web ringan untuk membuat local monitoring dashboard (localhost:8080).
+	• rusqlite atau sqlx: Database lokal (SQLite) dalam satu file untuk menyimpan riwayat backup.
+	• notify: Mendeteksi perubahan file atau saat hard disk eksternal baru dicolokkan (auto-mount trigger).
+	• notify-rust: Menampilkan notifikasi pop-up bawaan OS (Windows/Linux) saat backup selesai.
+
+Bagian 2: Roadmap Pengembangan (5 Fase)
+
+Agar proyek cepat terlihat hasilnya dan tidak terasa berat, kerjakan secara bertahap dari versi paling dasar (CLI) hingga menjadi layanan latar belakang (background service):
+
+Fase 1: Core Runner & JSON Parser (Target: 1–2 Hari)
+
+• Tujuan: Rust bisa mengeksekusi Restic dan memahami progresnya secara real-time.
+• Tugas:
+	• Buat proyek baru (cargo new my-backup-agent).
+	• Buat fungsi menggunakan tokio::process::Command untuk menjalankan restic backup --json.
+	• Tangkap aliran teks (stdout), ubah menjadi struct Rust dengan serde_json, dan tampilkan persentase progres serta ringkasan akhir di terminal.
+	• Buat file konfigurasi eksternal (config.toml) agar lokasi folder sumber, lokasi tujuan, dan pengecualian (exclude seperti node_modules atau .cache) tidak di-hardcode di dalam kode.
+
+Fase 2: Penyimpanan Riwayat Lokal dengan SQLite (Target: 1–2 Hari)
+
+• Tujuan: Setiap aktivitas backup tercatat secara permanen.
+• Tugas:
+	• Rancang tabel sederhana di SQLite (jobs: id, start_time, end_time, status, files_new, data_added_bytes, error_message).
+	• Simpan hasil ringkasan (summary) dari Fase 1 ke dalam database SQLite setiap kali proses backup selesai atau gagal.
+
+Fase 3: Local Web Dashboard (localhost:8080) (Target: 2–3 Hari)
+
+• Tujuan: Anda bisa memantau status dan memicu backup lewat browser lokal.
+• Tugas:
+	• Jalankan server web Axum di background menggunakan tokio::spawn.
+	• Buat endpoint API sederhana:
+		• GET /api/status (menampilkan progres backup yang sedang berjalan dari shared state Arc<Mutex<AppState>>).
+		• GET /api/history (mengambil daftar riwayat backup dari SQLite).
+		• POST /api/backup/now (tombol manual untuk memicu backup langsung dari browser).
+	• Buat halaman HTML sederhana (bisa menggunakan HTMX atau Alpine.js agar tidak perlu setup Node.js/React yang rumit) dan tanamkan ke dalam binary Rust menggunakan crate rust-embed.
+
+Fase 4: Otomatisasi & Smart Triggers (Target: 2 Hari)
+
+• Tujuan: Agent bekerja otomatis tanpa perlu Anda klik manual.
+• Tugas:
+	• Tambahkan penjadwalan otomatis (misal setiap 6 jam) menggunakan tokio-cron-scheduler.
+	• Tambahkan pemantau perangkat/folder (notify) untuk mendeteksi ketika hard disk eksternal dicolokkan ke laptop, lalu otomatis memicu backup.
+	• Integrasikan notifikasi desktop (notify-rust) dan pengecekan baterai (battery) agar backup tidak berjalan saat baterai laptop sekarat.
+
+Fase 5: Packaging & Background Service (Target: 1 Hari)
+
+• Tujuan: Aplikasi menyala otomatis begitu laptop dihidupkan.
+• Tugas:
+	• Kompilasi mode rilis (cargo build --release) untuk mendapatkan satu file binary yang kecil dan cepat.
+	• Daftarkan sebagai service sistem operasi:
+		• Di Linux (setelah Anda migrasi nanti): Buat file unit systemd (~/.config/systemd/user/my-backup-agent.service).
+		• Di Windows: Gunakan pembungkus seperti NSSM atau crate windows-service.
+
+Tips Sebelum Migrasi ke Linux
+
+Karena Anda berencana mengganti OS laptop ke Linux dalam waktu dekat, pastikan semua kode Rust Anda menggunakan abstraksi jalur file standar (std::path::PathBuf) dan menghindari perintah shell khusus Windows (seperti cmd /C). Dengan begitu, kode yang Anda mulai tulis hari ini di Windows bisa langsung di-compile ulang di Linux tanpa perlu mengubah logika utamanya.

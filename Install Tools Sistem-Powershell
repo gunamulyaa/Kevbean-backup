@@ -1,0 +1,6 @@
+winget install --id Rustlang.Rustup -e; winget install --id restic.restic -e; winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+
+## install  rustup
+Invoke-WebRequest -Uri "https://rustup.rs" -OutFile "$env:TEMP\rustup-init.exe" 
+& "$env:TEMP\rustup-init.exe"

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Backup Agent — Monitoring Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-6">
+      <div class="flex items-center gap-3.5">
+        <div class="h-11 w-11 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-white">Local Backup Agent</h1>
+          <p class="text-sm text-slate-400">Restic Wrapper &amp; Local SQLite Monitoring Dashboard</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="connection-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300">
+          <span id="connection-dot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          <span id="connection-text">Live · Polling 1s</span>
+        </div>
+
+        <button
+          id="backup-btn"
+          onclick="triggerBackup()"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-lg shadow-indigo-950/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <svg id="backup-btn-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="backup-btn-label">Backup Now</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3">
+      <span id="toast-message"></span>
+      <button onclick="hideToast()" class="text-xs opacity-75 hover:opacity-100 underline">Tutup</button>
+    </div>
+
+    <!-- Live Agent Status Card -->
+    <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 class="text-base font-semibold text-white">Status Agent Real-Time</h2>
+          <span id="agent-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+            <span id="agent-status-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <span id="agent-status-text">IDLE</span>
+          </span>
+        </div>
+        <div class="text-xs text-slate-400 font-mono" id="last-started-text">Menunggu data...</div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-sm">
+          <span class="text-slate-400">Progres Backup</span>
+          <span id="progress-percent" class="font-mono font-semibold text-white">0.0%</span>
+        </div>
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
+          <div
+            id="progress-bar"
+            class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300 ease-out rounded-full"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Live Metrics Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
+          <div class="text-xs text-slate-400 uppercase tracking-wider">File Diproses</div>
+          <div id="metric-files" class="mt-1.5 text-lg font-semibold font-mono text-white">0 / 0</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
+          <div class="text-xs text-slate-400 uppercase tracking-wider">Data Diproses</div>
+          <div id="metric-bytes" class="mt-1.5 text-lg font-semibold font-mono text-white">0 B / 0 B</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
+          <div class="text-xs text-slate-400 uppercase tracking-wider">Durasi Berjalan</div>
+          <div id="metric-elapsed" class="mt-1.5 text-lg font-semibold font-mono text-white">0s</div>
+        </div>
+        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
+          <div class="text-xs text-slate-400 uppercase tracking-wider">Estimasi Sisa</div>
+          <div id="metric-eta" class="mt-1.5 text-lg font-semibold font-mono text-white">—</div>
+        </div>
+      </div>
+
+      <!-- Current File / Last Error -->
+      <div id="current-file-box" class="hidden rounded-lg bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 text-xs font-mono text-slate-300 truncate">
+        <span class="text-slate-500 mr-2">Sedang memproses:</span>
+        <span id="current-file-path"></span>
+      </div>
+
+      <div id="last-error-box" class="hidden rounded-xl bg-rose-950/40 border border-rose-500/30 p-4 space-y-1">
+        <div class="text-xs font-semibold uppercase tracking-wider text-rose-400">Error Backup Terakhir</div>
+        <pre id="last-error-text" class="text-xs font-mono text-rose-200 whitespace-pre-wrap break-words max-h-40 overflow-y-auto"></pre>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
+        <div class="text-xs text-slate-400">Total Job Tercatat</div>
+        <div id="kpi-total" class="mt-1 text-2xl font-bold text-white font-mono">0</div>
+      </div>
+      <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
+        <div class="text-xs text-slate-400">Berhasil / Gagal</div>
+        <div id="kpi-ratio" class="mt-1 text-2xl font-bold font-mono">
+          <span class="text-emerald-400">0</span>
+          <span class="text-slate-600 text-lg">/</span>
+          <span class="text-rose-400">0</span>
+        </div>
+      </div>
+      <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
+        <div class="text-xs text-slate-400">Total Data Ditambahkan</div>
+        <div id="kpi-data" class="mt-1 text-2xl font-bold text-cyan-400 font-mono">0 B</div>
+      </div>
+      <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
+        <div class="text-xs text-slate-400">Backup Terakhir</div>
+        <div id="kpi-last-run" class="mt-1.5 text-sm font-medium text-slate-200">—</div>
+      </div>
+    </section>
+
+    <!-- History Table -->
+    <section class="rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-white">Riwayat Eksekusi Backup (SQLite)</h2>
+          <p class="text-xs text-slate-400">Menampilkan hingga 100 job terakhir dari <code class="font-mono text-slate-300">backup_history.db</code></p>
+        </div>
+        <button
+          onclick="fetchHistory()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-800 text-sm">
+          <thead class="bg-slate-950/60 text-xs uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-4 py-3 text-left font-medium">ID</th>
+              <th class="px-4 py-3 text-left font-medium">Waktu Mulai</th>
+              <th class="px-4 py-3 text-left font-medium">Status</th>
+              <th class="px-4 py-3 text-right font-medium">File Baru</th>
+              <th class="px-4 py-3 text-right font-medium">File Berubah</th>
+              <th class="px-4 py-3 text-right font-medium">Data Ditambahkan</th>
+              <th class="px-4 py-3 text-right font-medium">Durasi</th>
+              <th class="px-4 py-3 text-left font-medium">Keterangan / Log</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody" class="divide-y divide-slate-800/70">
+            <tr>
+              <td colspan="8" class="px-6 py-10 text-center text-slate-500">Memuat riwayat backup...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Error Detail Modal -->
+  <div id="error-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeErrorModal()">
+    <div class="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-semibold text-rose-400">Detail Error Log</h3>
+        <button onclick="closeErrorModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded hover:bg-slate-800">✕</button>
+      </div>
+      <div class="p-5">
+        <pre id="modal-body" class="text-xs font-mono text-rose-100 bg-slate-950 border border-slate-800 rounded-xl p-4 whitespace-pre-wrap break-words max-h-96 overflow-y-auto"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let previousAgentStatus = null;
+    let isPollingStatus = false;
+    let historyCache = [];
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      const val = bytes / Math.pow(1024, idx);
+      return `${val.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+    }
+
+    function formatDuration(secs) {
+      if (secs === null || secs === undefined || isNaN(secs)) return '—';
+      if (secs < 60) return `${Number(secs).toFixed(secs < 10 ? 2 : 1)}s`;
+      const mins = Math.floor(secs / 60);
+      const rem = Math.round(secs % 60);
+      if (mins < 60) return `${mins}m ${rem}s`;
+      const hrs = Math.floor(mins / 60);
+      const remMins = mins % 60;
+      return `${hrs}h ${remMins}m`;
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString('id-ID', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showToast(message, variant = 'info') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      const styles = {
+        info: 'bg-indigo-950/70 border-indigo-500/40 text-indigo-200',
+        success: 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-amber-950/70 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-950/70 border-rose-500/40 text-rose-200',
+      };
+      toast.className = `rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 ${styles[variant] || styles.info}`;
+      msgEl.textContent = message;
+      toast.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toast').classList.add('hidden');
+    }
+
+    function setConnectionState(online) {
+      const dot = document.getElementById('connection-dot');
+      const text = document.getElementById('connection-text');
+      if (online) {
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        text.textContent = 'Live · Polling 1s';
+      } else {
+        dot.className = 'h-2 w-2 rounded-full bg-rose-500';
+        text.textContent = 'Terputus dari agent';
+      }
+    }
+
+    function renderStatus(data) {
+      const isRunning = data.status === 'RUNNING';
+      const badge = document.getElementById('agent-status-badge');
+      const dot = document.getElementById('agent-status-dot');
+      const text = document.getElementById('agent-status-text');
+      const btn = document.getElementById('backup-btn');
+      const btnLabel = document.getElementById('backup-btn-label');
+
+      text.textContent = data.status;
+      if (isRunning) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        dot.className = 'h-2 w-2 rounded-full bg-amber-400 animate-ping';
+        btn.disabled = true;
+        btnLabel.textContent = 'Backup Running...';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        btn.disabled = false;
+        btnLabel.textContent = 'Backup Now';
+      }
+
+      const pct = Math.max(0, Math.min(100, Number(data.progress_percent || 0)));
+      document.getElementById('progress-percent').textContent = `${pct.toFixed(1)}%`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      document.getElementById('metric-files').textContent =
+        `${(data.files_done || 0).toLocaleString('id-ID')} / ${(data.total_files || 0).toLocaleString('id-ID')}`;
+      document.getElementById('metric-bytes').textContent =
+        `${formatBytes(data.bytes_done)} / ${formatBytes(data.total_bytes)}`;
+      document.getElementById('metric-elapsed').textContent =
+        formatDuration(data.seconds_elapsed || 0);
+      document.getElementById('metric-eta').textContent =
+        data.seconds_remaining !== null && data.seconds_remaining !== undefined
+          ? formatDuration(data.seconds_remaining)
+          : '—';
+
+      document.getElementById('last-started-text').textContent = data.started_at
+        ? `Dimulai: ${formatDateTime(data.started_at)}`
+        : 'Belum ada sesi berjalan';
+
+      const currentFileBox = document.getElementById('current-file-box');
+      if (isRunning && data.current_file) {
+        document.getElementById('current-file-path').textContent = data.current_file;
+        currentFileBox.title = data.current_file;
+        currentFileBox.classList.remove('hidden');
+      } else {
+        currentFileBox.classList.add('hidden');
+      }
+
+      const errorBox = document.getElementById('last-error-box');
+      if (!isRunning && data.last_error) {
+        document.getElementById('last-error-text').textContent = data.last_error;
+        errorBox.classList.remove('hidden');
+      } else {
+        errorBox.classList.add('hidden');
+      }
+
+      // Refresh riwayat otomatis saat transisi RUNNING -> IDLE
+      if (previousAgentStatus === 'RUNNING' && data.status === 'IDLE') {
+        fetchHistory();
+        if (data.last_status === 'SUCCESS') {
+          showToast('Backup selesai dengan status SUCCESS.', 'success');
+        } else if (data.last_status === 'FAILED') {
+          showToast('Backup selesai dengan status FAILED. Periksa log error di bawah.', 'error');
+        }
+      }
+      previousAgentStatus = data.status;
+    }
+
+    function renderHistory(jobs) {
+      historyCache = jobs;
+      const tbody = document.getElementById('history-tbody');
+
+      const total = jobs.length;
+      const successCount = jobs.filter(j => j.status === 'SUCCESS').length;
+      const failedCount = jobs.filter(j => j.status !== 'SUCCESS').length;
+      const totalAdded = jobs.reduce((acc, j) => acc + (Number(j.data_added_bytes) || 0), 0);
+
+      document.getElementById('kpi-total').textContent = total.toLocaleString('id-ID');
+      document.getElementById('kpi-ratio').innerHTML =
+        `<span class="text-emerald-400">${successCount}</span> <span class="text-slate-600 text-lg">/</span> <span class="text-rose-400">${failedCount}</span>`;
+      document.getElementById('kpi-data').textContent = formatBytes(totalAdded);
+      document.getElementById('kpi-last-run').textContent =
+        jobs.length > 0 ? formatDateTime(jobs[0].start_time) : 'Belum pernah';
+
+      if (jobs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="px-6 py-10 text-center text-slate-500">
+              Belum ada riwayat backup. Klik tombol <strong class="text-slate-300">Backup Now</strong> untuk memulai.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = jobs.map((job, idx) => {
+        const isSuccess = job.status === 'SUCCESS';
+        const statusBadge = isSuccess
+          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SUCCESS</span>`
+          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">FAILED</span>`;
+
+        const detailCell = job.error_message
+          ? `<button onclick="openErrorModal(${idx})" class="text-xs font-medium text-rose-400 hover:text-rose-300 underline underline-offset-2 text-left">Lihat Error Log</button>`
+          : `<span class="text-xs text-slate-500">OK</span>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition-colors">
+            <td class="px-4 py-3 font-mono text-slate-400">#${job.id}</td>
+            <td class="px-4 py-3 text-slate-200 whitespace-nowrap">${escapeHtml(formatDateTime(job.start_time))}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${statusBadge}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-200">${Number(job.files_new || 0).toLocaleString('id-ID')}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-200">${Number(job.files_changed || 0).toLocaleString('id-ID')}</td>
+            <td class="px-4 py-3 text-right font-mono text-cyan-300 whitespace-nowrap">${formatBytes(job.data_added_bytes)}</td>
+            <td class="px-4 py-3 text-right font-mono text-slate-300 whitespace-nowrap">${formatDuration(job.duration_secs)}</td>
+            <td class="px-4 py-3">${detailCell}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function openErrorModal(index) {
+      const job = historyCache[index];
+      if (!job) return;
+      document.getElementById('modal-title').textContent = `Error Log — Job #${job.id} (${formatDateTime(job.start_time)})`;
+      document.getElementById('modal-body').textContent = job.error_message || 'Tidak ada detail error.';
+      document.getElementById('error-modal').classList.remove('hidden');
+    }
+
+    function closeErrorModal() {
+      document.getElementById('error-modal').classList.add('hidden');
+    }
+
+    async function fetchStatus() {
+      if (isPollingStatus) return;
+      isPollingStatus = true;
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setConnectionState(true);
+        renderStatus(data);
+      } catch (err) {
+        setConnectionState(false);
+      } finally {
+        isPollingStatus = false;
+      }
+    }
+
+    async function fetchHistory() {
+      try {
+        const res = await fetch('/api/history', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const jobs = await res.json();
+        if (Array.isArray(jobs)) {
+          renderHistory(jobs);
+        }
+      } catch (err) {
+        console.error('Gagal mengambil riwayat:', err);
+      }
+    }
+
+    async function triggerBackup() {
+      const btn = document.getElementById('backup-btn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/backup/now', { method: 'POST' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          showToast(payload.message || 'Backup sedang berjalan (409 Conflict).', 'warning');
+        } else if (res.ok) {
+          showToast(payload.message || 'Backup manual dimulai di background.', 'info');
+          await fetchStatus();
+        } else {
+          showToast(payload.message || `Gagal memicu backup (HTTP ${res.status}).`, 'error');
+          btn.disabled = false;
+        }
+      } catch (err) {
+        showToast('Tidak dapat menghubungi server agent.', 'error');
+        btn.disabled = false;
+      }
+    }
+
+    // Inisialisasi awal & polling otomatis setiap 1 detik
+    fetchStatus();
+    fetchHistory();
+    setInterval(fetchStatus, 1000);
+    setInterval(fetchHistory, 10000);
+  </script>
+</body>
+</html>
