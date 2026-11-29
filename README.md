@@ -1,4 +1,4 @@
-# Local Backup Agent (`backup-agent`)
+# Local Backup Agent (`DUMMY DATABASE`)
 
 A lightweight, cross-platform **Rust** backup agent and local monitoring dashboard built on top of **[Restic](https://restic.net/)**.
 
