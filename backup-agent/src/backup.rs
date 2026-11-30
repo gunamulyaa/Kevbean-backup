@@ -50,20 +50,59 @@ struct BackupOutcome {
     data_added_bytes: i64,
     duration_secs: f64,
     error_message: Option<String>,
+    used_vss: bool,
 }
 
-/// Menjalankan satu job backup `restic` secara asynchronous, memperbarui progres
-/// secara real-time pada `SharedState`, menyimpan hasil (SUCCESS/FAILED) ke SQLite,
+/// Menjalankan satu job backup `restic` secara asynchronous (dengan dukungan Windows VSS),
+/// memperbarui progres secara real-time pada `SharedState`, menyimpan hasil ke SQLite,
 /// lalu mengembalikan status agent ke `IDLE`.
-pub async fn run_backup_job(config: Config, db: Database, state: SharedState) {
+pub async fn run_backup_job(
+    config: Config,
+    db: Database,
+    state: SharedState,
+    trigger_source: &str,
+) {
     let start_time = Utc::now().to_rfc3339();
     let started_instant = Instant::now();
+    let want_vss = cfg!(windows) && config.backup.use_vss;
 
     println!(
-        "[backup] Memulai backup untuk {:?} pada {start_time}...",
+        "[backup] Memulai backup ({trigger_source}, vss={want_vss}) untuk {:?} pada {start_time}...",
         config.backup.sources
     );
-    let outcome = execute_restic(&config, &state, started_instant).await;
+
+    let mut outcome = execute_restic(&config, &state, started_instant, want_vss).await;
+
+    // Jika Windows VSS gagal karena kurang hak akses (non-admin) dan vss_fallback aktif,
+    // coba ulang otomatis tanpa --use-fs-snapshot agar backup tetap berjalan.
+    if !outcome.success && want_vss && config.backup.vss_fallback {
+        let is_vss_perm_err = outcome
+            .error_message
+            .as_deref()
+            .map(|m| {
+                let lower = m.to_lowercase();
+                lower.contains("vss")
+                    || lower.contains("e_accessdenied")
+                    || lower.contains("shadow")
+                    || lower.contains("sufficient backup privileges")
+            })
+            .unwrap_or(false);
+
+        if is_vss_perm_err {
+            eprintln!(
+                "[backup] Peringatan VSS: hak akses tidak mencukupi (jalankan sebagai Administrator atau Windows Service agar VSS aktif). Mencoba ulang tanpa VSS..."
+            );
+            let mut retry = execute_restic(&config, &state, started_instant, false).await;
+            if retry.success {
+                retry.error_message = Some(
+                    "Catatan: Backup berhasil (fallback tanpa VSS). Jalankan sebagai Windows Service (LocalSystem) atau Administrator agar VSS aktif untuk file yang sedang terbuka."
+                        .to_string(),
+                );
+            }
+            outcome = retry;
+        }
+    }
+
     let end_time = Utc::now().to_rfc3339();
 
     let status_label = if outcome.success { "SUCCESS" } else { "FAILED" };
@@ -76,6 +115,8 @@ pub async fn run_backup_job(config: Config, db: Database, state: SharedState) {
         data_added_bytes: outcome.data_added_bytes,
         duration_secs: outcome.duration_secs,
         error_message: outcome.error_message.clone(),
+        trigger_source: trigger_source.to_string(),
+        used_vss: outcome.used_vss,
     };
 
     let job_to_save = new_job.clone();
@@ -83,8 +124,8 @@ pub async fn run_backup_job(config: Config, db: Database, state: SharedState) {
     match tokio::task::spawn_blocking(move || db_clone.insert_job(&job_to_save)).await {
         Ok(Ok(row_id)) => {
             println!(
-                "[backup] Job #{row_id} tersimpan ke SQLite | status={} | durasi={:.2}s",
-                new_job.status, new_job.duration_secs
+                "[backup] Job #{row_id} tersimpan ke SQLite | trigger={} | vss={} | status={} | durasi={:.2}s",
+                new_job.trigger_source, new_job.used_vss, new_job.status, new_job.duration_secs
             );
         }
         Ok(Err(err)) => {
@@ -97,10 +138,18 @@ pub async fn run_backup_job(config: Config, db: Database, state: SharedState) {
 
     let mut guard = state.lock().await;
     guard.status = AgentStatus::Idle;
+    guard.active_operation = None;
+    guard.active_restore_type = None;
+    guard.active_snapshot_id = None;
+    guard.active_target_path = None;
     guard.current_file = None;
     guard.seconds_remaining = None;
     guard.last_status = Some(new_job.status);
-    guard.last_error = outcome.error_message;
+    guard.last_error = if outcome.success {
+        None
+    } else {
+        outcome.error_message
+    };
     if outcome.success {
         guard.progress_percent = 100.0;
     }
@@ -110,6 +159,7 @@ async fn execute_restic(
     config: &Config,
     state: &SharedState,
     started_instant: Instant,
+    use_vss: bool,
 ) -> BackupOutcome {
     if config.backup.sources.is_empty() {
         return BackupOutcome {
@@ -119,16 +169,20 @@ async fn execute_restic(
             data_added_bytes: 0,
             duration_secs: started_instant.elapsed().as_secs_f64(),
             error_message: Some("Daftar backup.sources pada config.toml kosong.".to_string()),
+            used_vss: false,
         };
     }
 
-    // Susun argumen perintah untuk Restic (sesuai konfigurasi Fase 1)
     let mut args = vec![
         "-r".to_string(),
         config.repository.path.clone(),
         "backup".to_string(),
         "--json".to_string(),
     ];
+
+    if use_vss {
+        args.push("--use-fs-snapshot".to_string());
+    }
 
     for src in &config.backup.sources {
         args.push(src.clone());
@@ -160,6 +214,7 @@ async fn execute_restic(
                 error_message: Some(format!(
                     "Gagal menjalankan restic. Pastikan restic sudah terinstal dan ada di PATH: {err}"
                 )),
+                used_vss: false,
             };
         }
     };
@@ -284,6 +339,7 @@ async fn execute_restic(
                 data_added_bytes,
                 duration_secs,
                 error_message: None,
+                used_vss: use_vss,
             }
         }
         Ok(exit_status) => {
@@ -316,6 +372,7 @@ async fn execute_restic(
                 data_added_bytes,
                 duration_secs: elapsed_secs,
                 error_message: Some(parts.join("\n")),
+                used_vss: use_vss,
             }
         }
         Err(err) => {
@@ -331,6 +388,7 @@ async fn execute_restic(
                 data_added_bytes: 0,
                 duration_secs: elapsed_secs,
                 error_message: Some(msg),
+                used_vss: use_vss,
             }
         }
     }

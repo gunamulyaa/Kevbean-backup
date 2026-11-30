@@ -1,54 +1,190 @@
 mod backup;
 mod config;
 mod db;
+mod restore;
+mod scheduler;
+mod service;
 mod web;
 
 use anyhow::{Context, Result};
 use config::Config;
-use db::{Database, DEFAULT_DB_PATH};
+use db::Database;
+use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex};
 use web::AppState;
 
-const CONFIG_PATH: &str = "config.toml";
-const BIND_ADDR: &str = "127.0.0.1:8080";
+const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 
-#[tokio::main]
-async fn main() -> Result<()> {
-    let config = Config::load(CONFIG_PATH)?;
-    let db = Database::new(DEFAULT_DB_PATH)?;
+struct CliOptions {
+    config_override: Option<String>,
+    db_override: Option<String>,
+    run_as_service: bool,
+    user_mode: bool,
+    service_action: Option<String>,
+    show_help: bool,
+}
+
+fn parse_cli() -> CliOptions {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut opts = CliOptions {
+        config_override: None,
+        db_override: None,
+        run_as_service: false,
+        user_mode: false,
+        service_action: None,
+        show_help: false,
+    };
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--help" | "-h" => opts.show_help = true,
+            "--service" => opts.run_as_service = true,
+            "--user" => opts.user_mode = true,
+            "--config" => {
+                if i + 1 < args.len() {
+                    opts.config_override = Some(args[i + 1].clone());
+                    i += 1;
+                }
+            }
+            "--db" => {
+                if i + 1 < args.len() {
+                    opts.db_override = Some(args[i + 1].clone());
+                    i += 1;
+                }
+            }
+            "service" => {
+                if i + 1 < args.len() {
+                    opts.service_action = Some(args[i + 1].clone());
+                    i += 1;
+                } else {
+                    opts.service_action = Some("status".to_string());
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    opts
+}
+
+fn print_help() {
+    println!("Kevbean Local Backup Agent");
+    println!();
+    println!("USAGE:");
+    println!("  backup-agent [OPTIONS]");
+    println!("  backup-agent service <install|uninstall|start|stop|status> [OPTIONS]");
+    println!();
+    println!("OPTIONS:");
+    println!("  --config <PATH>   Path ke file config.toml (default: ./config.toml atau di folder executable)");
+    println!("  --db <PATH>       Path ke database SQLite (default: backup_history.db di folder config)");
+    println!("  --service         Jalankan dalam mode Windows Service (dipanggil otomatis oleh SCM)");
+    println!("  --user            Mode systemd --user (khusus Linux)");
+    println!("  -h, --help        Tampilkan bantuan ini");
+}
+
+fn main() -> Result<()> {
+    let opts = parse_cli();
+    if opts.show_help {
+        print_help();
+        return Ok(());
+    }
+
+    let config_path = config::resolve_config_path(opts.config_override.as_deref());
+    let db_path = config::resolve_db_path(opts.db_override.as_deref(), &config_path);
+
+    if let Some(action) = opts.service_action {
+        return service::handle_service_cli(&action, &config_path, &db_path, opts.user_mode);
+    }
+
+    #[cfg(windows)]
+    if opts.run_as_service {
+        return service::run_as_windows_service(config_path, db_path);
+    }
+
+    let rt = tokio::runtime::Runtime::new().context("Gagal membuat Tokio runtime")?;
+    rt.block_on(async move {
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        tokio::spawn(async move {
+            if let Err(err) = tokio::signal::ctrl_c().await {
+                eprintln!("Gagal mendengarkan sinyal Ctrl+C: {err}");
+                return;
+            }
+            println!("\nMenerima sinyal Ctrl+C, menghentikan Local Backup Agent...");
+            let _ = shutdown_tx.send(true);
+        });
+
+        run_agent_runtime(config_path, db_path, opts.run_as_service, shutdown_rx).await
+    })
+}
+
+pub async fn run_agent_runtime(
+    config_path: PathBuf,
+    db_path: PathBuf,
+    running_as_service: bool,
+    mut shutdown_rx: watch::Receiver<bool>,
+) -> Result<()> {
+    let config = Config::load(&config_path)?;
+    let db = Database::new(&db_path)?;
+    let bind_addr =
+        std::env::var("BACKUP_AGENT_BIND").unwrap_or_else(|_| DEFAULT_BIND_ADDR.to_string());
 
     println!("==============================================");
     println!("  Local Backup Agent & Monitoring Dashboard");
     println!("==============================================");
-    println!("Config     : {CONFIG_PATH}");
+    println!("Mode       : {}", if running_as_service { "OS Service" } else { "Interactive" });
+    println!("Config     : {}", config_path.display());
     println!("Repository : {}", config.repository.path);
     println!("Sources    : {:?}", config.backup.sources);
-    println!("Database   : {DEFAULT_DB_PATH}");
-    println!("Dashboard  : http://localhost:8080");
-    println!("Tekan Ctrl+C untuk menghentikan agent.");
+    println!(
+        "VSS        : {} (fallback={})",
+        config.backup.use_vss, config.backup.vss_fallback
+    );
+    println!("Schedule   : {}", scheduler::describe_schedule(&config.schedule));
+    println!("Database   : {}", db_path.display());
+    println!("Dashboard  : http://{bind_addr}");
+    if !running_as_service {
+        println!("Tekan Ctrl+C untuk menghentikan agent.");
+    }
 
-    let shared_state = Arc::new(Mutex::new(AppState::new(config, db)));
+    let shared_state = Arc::new(Mutex::new(AppState::new(
+        config,
+        db,
+        config_path,
+        db_path,
+        running_as_service,
+    )));
+
+    // Jalankan automatic backup scheduler di background
+    let scheduler_state = Arc::clone(&shared_state);
+    let scheduler_shutdown = shutdown_rx.clone();
+    let scheduler_handle = tokio::spawn(async move {
+        scheduler::run_scheduler_loop(scheduler_state, scheduler_shutdown).await;
+    });
+
     let app = web::create_router(shared_state);
 
-    let listener = tokio::net::TcpListener::bind(BIND_ADDR)
+    let listener = tokio::net::TcpListener::bind(&bind_addr)
         .await
-        .with_context(|| format!("Gagal bind server HTTP pada {BIND_ADDR}"))?;
+        .with_context(|| format!("Gagal bind server HTTP pada {bind_addr}"))?;
 
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            loop {
+                if *shutdown_rx.borrow() {
+                    break;
+                }
+                if shutdown_rx.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
         .await
         .context("Server Axum berhenti karena error")?;
 
+    let _ = scheduler_handle.await;
     println!("Server berhenti dengan bersih.");
     Ok(())
-    
-}
-
-async fn shutdown_signal() {
-    if let Err(err) = tokio::signal::ctrl_c().await {
-        eprintln!("Gagal mendengarkan sinyal Ctrl+C: {err}");
-        return;
-    }
-    println!("\nMenerima sinyal Ctrl+C, menghentikan Local Backup Agent...");
 }

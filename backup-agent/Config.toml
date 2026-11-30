@@ -1,17 +1,26 @@
 [repository]
-# Lokasi penyimpanan hasil backup (repositori restic)
 path = "C:/test_repo"
 password = "password_rahasia_123"
 
 [backup]
-# Daftar folder yang ingin di-backup
-sources = [
-    "C:/test_source"
-]
-
-# Daftar folder/file yang diabaikan (opsional)
+sources = ["C:/test_source"]
 excludes = [
     "node_modules",
     ".git",
-    "*.tmp"
+    "*.tmp",
+]
+use_vss = true
+vss_fallback = true
+
+[schedule]
+enabled = true
+mode = "daily"
+time = "15:00"
+multiple_strategy = "fixed_times"
+times = []
+interval_hours = 6
+weekdays = [
+    "mon",
+    "wed",
+    "fri",
 ]
