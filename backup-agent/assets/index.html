@@ -1,238 +1,209 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Local Backup Agent — Monitoring &amp; Restore Dashboard</title>
+  <title>Kevbean Backup Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
+          colors: {
+            forest: '#1B4332',
+            olive: '#40916C',
+            mint: '#74C69D',
+            sage: '#D8F3DC',
+            canvas: '#F4FAF5',
+          },
           fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
         },
       },
     };
   </script>
+  <style>
+    body { background-color: #F4FAF5; color: #1B4332; }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-indigo-500/30">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+<body class="min-h-screen antialiased selection:bg-mint/40 selection:text-forest">
 
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-6">
-      <div class="flex items-center gap-3.5">
-        <div class="h-11 w-11 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+  <!-- Top Brand Bar -->
+  <header class="bg-forest text-white sticky top-0 z-30 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-xl bg-olive/40 border border-mint/40 flex items-center justify-center text-sage">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
           </svg>
         </div>
         <div>
-          <h1 class="text-xl font-semibold tracking-tight text-white">Local Backup Agent</h1>
-          <p class="text-sm text-slate-400">Restic Wrapper · Monitoring &amp; Restore Dashboard</p>
+          <h1 class="text-base font-bold tracking-tight leading-tight">Kevbean Backup</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-sage/80">
+            <span id="connection-dot" class="h-1.5 w-1.5 rounded-full bg-mint"></span>
+            <span id="connection-text">Connected</span>
+          </div>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <div id="connection-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-900 border border-slate-800 text-slate-300">
-          <span id="connection-dot" class="h-2 w-2 rounded-full bg-emerald-400"></span>
-          <span id="connection-text">Live · Polling 1s</span>
-        </div>
+      <button
+        id="backup-btn"
+        onclick="triggerBackup()"
+        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-olive hover:bg-mint hover:text-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span id="backup-btn-label">Backup Now</span>
+      </button>
+    </div>
+  </header>
 
-        <button
-          id="backup-btn"
-          onclick="triggerBackup()"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-lg shadow-indigo-950/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <svg id="backup-btn-icon" xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span id="backup-btn-label">Backup Now</span>
-        </button>
-      </div>
-    </header>
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 
-    <!-- Primary Navigation Tabs -->
-    <nav class="flex flex-wrap items-center gap-2 bg-slate-900/70 border border-slate-800 p-1.5 rounded-xl w-fit">
+    <!-- Clean 3-Tab Navigation -->
+    <nav class="inline-flex items-center gap-1 bg-white border border-sage p-1 rounded-2xl shadow-sm">
       <button
         id="nav-tab-backup"
         onclick="switchMainTab('backup')"
-        class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-indigo-600 text-white shadow"
+        class="px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm"
       >
-        Backup &amp; Monitoring
+        Backup
       </button>
       <button
         id="nav-tab-restore"
         onclick="switchMainTab('restore')"
-        class="px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-800/70"
+        class="px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
       >
-        Restore Center (File / Volume / BMR)
+        Restore
       </button>
       <button
         id="nav-tab-schedule"
         onclick="switchMainTab('schedule')"
-        class="px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-800/70"
+        class="px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
       >
-        Schedule, VSS &amp; Service
+        Schedule &amp; App
       </button>
     </nav>
 
     <!-- Toast Notification -->
-    <div id="toast" class="hidden rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3">
-      <span id="toast-message"></span>
-      <button onclick="hideToast()" class="text-xs opacity-75 hover:opacity-100 underline">Tutup</button>
+    <div id="toast" class="hidden rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-3 shadow-sm">
+      <span id="toast-message" class="font-medium"></span>
+      <button onclick="hideToast()" class="text-xs font-semibold opacity-75 hover:opacity-100 underline">Dismiss</button>
     </div>
 
-    <!-- Live Agent Status Card (Always Visible) -->
-    <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <h2 class="text-base font-semibold text-white">Status Agent Real-Time</h2>
-          <span id="agent-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-            <span id="agent-status-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
-            <span id="agent-status-text">IDLE</span>
-          </span>
-          <span id="agent-op-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"></span>
-        </div>
-        <div class="text-xs text-slate-400 font-mono" id="last-started-text">Menunggu data...</div>
-      </div>
-
-      <!-- Progress Bar -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between text-sm">
-          <span id="progress-label" class="text-slate-400">Progres Operasi</span>
-          <span id="progress-percent" class="font-mono font-semibold text-white">0.0%</span>
-        </div>
-        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700/60">
-          <div
-            id="progress-bar"
-            class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300 ease-out rounded-full"
-            style="width: 0%"
-          ></div>
-        </div>
-      </div>
-
-      <!-- Live Metrics Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
-          <div class="text-xs text-slate-400 uppercase tracking-wider">File Diproses</div>
-          <div id="metric-files" class="mt-1.5 text-lg font-semibold font-mono text-white">0 / 0</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
-          <div class="text-xs text-slate-400 uppercase tracking-wider">Data Diproses</div>
-          <div id="metric-bytes" class="mt-1.5 text-lg font-semibold font-mono text-white">0 B / 0 B</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
-          <div class="text-xs text-slate-400 uppercase tracking-wider">Durasi Berjalan</div>
-          <div id="metric-elapsed" class="mt-1.5 text-lg font-semibold font-mono text-white">0s</div>
-        </div>
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800/80 p-4">
-          <div class="text-xs text-slate-400 uppercase tracking-wider">Estimasi Sisa</div>
-          <div id="metric-eta" class="mt-1.5 text-lg font-semibold font-mono text-white">—</div>
-        </div>
-      </div>
-
-      <!-- Current File / Active Target / Last Error -->
-      <div id="current-file-box" class="hidden rounded-lg bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 text-xs font-mono text-slate-300 truncate">
-        <span id="current-file-prefix" class="text-slate-500 mr-2">Sedang memproses:</span>
-        <span id="current-file-path"></span>
-      </div>
-
-      <div id="last-error-box" class="hidden rounded-xl bg-rose-950/40 border border-rose-500/30 p-4 space-y-1">
-        <div class="text-xs font-semibold uppercase tracking-wider text-rose-400">Error Operasi Terakhir</div>
-        <pre id="last-error-text" class="text-xs font-mono text-rose-200 whitespace-pre-wrap break-words max-h-40 overflow-y-auto"></pre>
-      </div>
-
-      <!-- Automation / VSS / Runtime Strip -->
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800/80 text-xs text-slate-400">
+    <!-- Compact Status & Live Progress Card -->
+    <section class="rounded-2xl bg-white border border-sage p-4 sm:p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800">
-            <span class="text-slate-500">Jadwal:</span>
-            <span id="strip-schedule" class="font-mono text-slate-200">Memuat...</span>
+          <span id="agent-status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sage text-forest">
+            <span id="agent-status-dot" class="h-2 w-2 rounded-full bg-olive"></span>
+            <span id="agent-status-text">Ready</span>
           </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800">
-            <span class="text-slate-500">Backup Berikutnya:</span>
-            <span id="strip-next-run" class="font-mono text-indigo-300">—</span>
+          <span id="agent-op-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-forest text-sage"></span>
+          <span class="text-xs text-forest/70">
+            Schedule: <strong id="strip-schedule" class="text-forest font-semibold">Manual</strong>
           </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800">
-            <span class="text-slate-500">VSS:</span>
-            <span id="strip-vss" class="font-mono text-emerald-300">—</span>
-          </span>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800">
-            <span class="text-slate-500">Mode:</span>
-            <span id="strip-runtime" class="font-mono text-slate-200">Interactive</span>
+          <span id="strip-next-wrap" class="hidden text-xs text-forest/70">
+            · Next: <strong id="strip-next-run" class="text-olive font-mono">—</strong>
           </span>
         </div>
-        <button onclick="switchMainTab('schedule')" class="text-indigo-400 hover:text-indigo-300 underline underline-offset-2">
-          Atur Jadwal &amp; Service →
-        </button>
+
+        <div class="flex items-center gap-2 text-xs">
+          <span id="strip-vss" class="px-2.5 py-1 rounded-full bg-sage/70 text-forest font-medium">VSS On</span>
+          <span id="strip-runtime" class="px-2.5 py-1 rounded-full bg-canvas border border-sage text-forest/80 font-medium">Interactive</span>
+        </div>
+      </div>
+
+      <!-- Expands automatically ONLY while Backup or Restore is running -->
+      <div id="live-progress-panel" class="hidden space-y-3 pt-3 border-t border-sage">
+        <div class="flex items-center justify-between text-xs font-medium text-forest">
+          <span id="progress-label">Working...</span>
+          <span id="progress-percent" class="font-mono font-bold text-olive">0.0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-sage/60 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-olive to-mint rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-forest/75 font-mono">
+          <span>Files: <strong id="metric-files" class="text-forest">0 / 0</strong></span>
+          <span>Data: <strong id="metric-bytes" class="text-forest">0 B / 0 B</strong></span>
+          <span>Elapsed: <strong id="metric-elapsed" class="text-forest">0s</strong></span>
+          <span>ETA: <strong id="metric-eta" class="text-forest">—</strong></span>
+        </div>
+        <div id="current-file-box" class="hidden rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono text-forest/80 truncate">
+          <span id="current-file-prefix" class="text-olive font-semibold mr-1.5">File:</span>
+          <span id="current-file-path"></span>
+        </div>
+      </div>
+
+      <!-- Error Alert (shown only on failure) -->
+      <div id="last-error-box" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 space-y-1">
+        <div class="text-xs font-semibold text-red-700">Last Operation Error</div>
+        <pre id="last-error-text" class="text-xs font-mono text-red-900 whitespace-pre-wrap break-words max-h-36 overflow-y-auto"></pre>
       </div>
     </section>
 
     <!-- ====================================================================== -->
-    <!-- VIEW 1: BACKUP & MONITORING                                            -->
+    <!-- TAB 1: BACKUP                                                          -->
     <!-- ====================================================================== -->
-    <div id="view-backup" class="space-y-6">
-      <!-- Summary KPI Cards -->
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
-          <div class="text-xs text-slate-400">Total Backup Tercatat</div>
-          <div id="kpi-total" class="mt-1 text-2xl font-bold text-white font-mono">0</div>
-        </div>
-        <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
-          <div class="text-xs text-slate-400">Berhasil / Gagal</div>
-          <div id="kpi-ratio" class="mt-1 text-2xl font-bold font-mono">
-            <span class="text-emerald-400">0</span>
-            <span class="text-slate-600 text-lg">/</span>
-            <span class="text-rose-400">0</span>
+    <div id="view-backup" class="space-y-5">
+      <!-- 3 Clean KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Total Backups</div>
+          <div class="mt-1.5 flex items-baseline gap-2">
+            <span id="kpi-total" class="text-2xl font-bold text-forest font-mono">0</span>
+            <span id="kpi-ratio" class="text-xs font-medium text-olive">0 ok · 0 failed</span>
           </div>
         </div>
-        <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
-          <div class="text-xs text-slate-400">Total Data Ditambahkan</div>
-          <div id="kpi-data" class="mt-1 text-2xl font-bold text-cyan-400 font-mono">0 B</div>
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Total Data Saved</div>
+          <div id="kpi-data" class="mt-1.5 text-2xl font-bold text-olive font-mono">0 B</div>
         </div>
-        <div class="rounded-xl bg-slate-900/70 border border-slate-800 p-4">
-          <div class="text-xs text-slate-400">Backup Terakhir</div>
-          <div id="kpi-last-run" class="mt-1.5 text-sm font-medium text-slate-200">—</div>
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Last Backup</div>
+          <div id="kpi-last-run" class="mt-2 text-sm font-semibold text-forest">Never</div>
         </div>
       </section>
 
       <!-- Backup History Table -->
-      <section class="rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+      <section class="rounded-2xl bg-white border border-sage shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sage flex items-center justify-between">
           <div>
-            <h2 class="text-base font-semibold text-white">Riwayat Eksekusi Backup (SQLite)</h2>
-            <p class="text-xs text-slate-400">Menampilkan hingga 100 job terakhir dari <code class="font-mono text-slate-300">backup_history.db</code></p>
+            <h2 class="text-sm font-bold text-forest">Backup History</h2>
+            <p class="text-xs text-forest/60">Recent backup runs saved locally</p>
           </div>
           <button
             onclick="fetchHistory()"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/60 hover:bg-sage text-forest transition"
           >
             Refresh
           </button>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-800 text-sm">
-            <thead class="bg-slate-950/60 text-xs uppercase tracking-wider text-slate-400">
+          <table class="min-w-full divide-y divide-sage/70 text-sm">
+            <thead class="bg-canvas text-[11px] uppercase tracking-wider text-forest/65">
               <tr>
-                <th class="px-4 py-3 text-left font-medium">ID</th>
-                <th class="px-4 py-3 text-left font-medium">Waktu Mulai</th>
-                <th class="px-4 py-3 text-left font-medium">Status</th>
-                <th class="px-4 py-3 text-right font-medium">File Baru</th>
-                <th class="px-4 py-3 text-right font-medium">File Berubah</th>
-                <th class="px-4 py-3 text-right font-medium">Data Ditambahkan</th>
-                <th class="px-4 py-3 text-right font-medium">Durasi</th>
-                <th class="px-4 py-3 text-left font-medium">Keterangan / Log</th>
+                <th class="px-4 py-3 text-left font-semibold">Date &amp; Time</th>
+                <th class="px-4 py-3 text-left font-semibold">Status</th>
+                <th class="px-4 py-3 text-right font-semibold">New / Changed</th>
+                <th class="px-4 py-3 text-right font-semibold">Data Added</th>
+                <th class="px-4 py-3 text-right font-semibold">Duration</th>
+                <th class="px-4 py-3 text-left font-semibold">Details</th>
               </tr>
             </thead>
-            <tbody id="history-tbody" class="divide-y divide-slate-800/70">
+            <tbody id="history-tbody" class="divide-y divide-sage/50">
               <tr>
-                <td colspan="8" class="px-6 py-10 text-center text-slate-500">Memuat riwayat backup...</td>
+                <td colspan="6" class="px-6 py-10 text-center text-forest/50 text-sm">Loading history...</td>
               </tr>
             </tbody>
           </table>
@@ -241,542 +212,356 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- VIEW 2: RESTORE CENTER (FILE/FOLDER, VOLUME, BMR)                      -->
+    <!-- TAB 2: RESTORE                                                         -->
     <!-- ====================================================================== -->
-    <div id="view-restore" class="hidden space-y-6">
+    <div id="view-restore" class="hidden space-y-5">
 
-      <!-- Shared Snapshot Bar -->
-      <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 shadow-xl space-y-4">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <!-- Step 1: Choose Recovery Point + Restore Mode -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 class="text-base font-semibold text-white">Pilih Snapshot Repositori</h2>
-            <p class="text-xs text-slate-400">Snapshot ini digunakan untuk File/Folder Restore, Volume Restore, maupun BMR Recovery Kit.</p>
+            <h2 class="text-sm font-bold text-forest">1. Choose Recovery Point</h2>
+            <p class="text-xs text-forest/60">Select which backup snapshot you want to recover from</p>
           </div>
           <button
             onclick="loadSnapshots()"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition w-fit"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/60 hover:bg-sage text-forest transition w-fit"
           >
-            Refresh Snapshots
+            Refresh Points
           </button>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
-          <div class="lg:col-span-2">
-            <label for="snapshot-select" class="block text-xs font-medium text-slate-400 mb-1.5">Snapshot Restic</label>
-            <select
-              id="snapshot-select"
-              onchange="onSnapshotChanged()"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm font-mono text-slate-100 focus:outline-none focus:border-indigo-500"
-            >
-              <option value="latest">Memuat daftar snapshot...</option>
-            </select>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <select
+            id="snapshot-select"
+            onchange="onSnapshotChanged()"
+            class="md:col-span-2 w-full rounded-xl bg-canvas border border-mint/60 px-3.5 py-2.5 text-sm font-mono text-forest focus:outline-none focus:ring-2 focus:ring-olive/40"
+          >
+            <option value="latest">Loading recovery points...</option>
+          </select>
+          <div id="snapshot-meta" class="rounded-xl bg-sage/40 border border-sage px-3.5 py-2.5 text-xs text-forest/80 font-mono">
+            —
           </div>
-          <div id="snapshot-meta" class="rounded-lg bg-slate-950/70 border border-slate-800 px-3.5 py-2.5 text-xs text-slate-400 font-mono">
-            Menunggu data snapshot...
+        </div>
+
+        <!-- Step 2: Mode Pills -->
+        <div class="pt-2 border-t border-sage/70">
+          <div class="text-xs font-semibold text-forest/70 mb-2">2. What do you want to restore?</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button
+              id="mode-card-file"
+              onclick="switchRestoreMode('file')"
+              class="text-left rounded-xl px-4 py-3 border-2 transition border-olive bg-sage/50"
+            >
+              <div class="text-sm font-bold text-forest">Files &amp; Folders</div>
+              <div class="text-xs text-forest/70 mt-0.5">Pick specific files or folders</div>
+            </button>
+            <button
+              id="mode-card-volume"
+              onclick="switchRestoreMode('volume')"
+              class="text-left rounded-xl px-4 py-3 border-2 transition border-sage bg-white hover:bg-canvas"
+            >
+              <div class="text-sm font-bold text-forest">Full Volume</div>
+              <div class="text-xs text-forest/70 mt-0.5">Restore to a drive or folder</div>
+            </button>
+            <button
+              id="mode-card-bmr"
+              onclick="switchRestoreMode('bmr')"
+              class="text-left rounded-xl px-4 py-3 border-2 transition border-sage bg-white hover:bg-canvas"
+            >
+              <div class="text-sm font-bold text-forest">Bare-Metal (BMR)</div>
+              <div class="text-xs text-forest/70 mt-0.5">Full OS recovery kit &amp; disk</div>
+            </button>
           </div>
         </div>
       </section>
 
-      <!-- Restore Mode Selector Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button
-          id="mode-card-file"
-          onclick="switchRestoreMode('file')"
-          class="text-left rounded-2xl p-4 border transition bg-indigo-500/15 border-indigo-500/60 shadow-lg"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold text-white">File / Folder Restore</span>
-            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Granular</span>
-          </div>
-          <p class="mt-1.5 text-xs text-slate-400">Jelajahi pohon file snapshot, pilih file/folder tertentu, dan pulihkan ke direktori tujuan.</p>
-        </button>
-
-        <button
-          id="mode-card-volume"
-          onclick="switchRestoreMode('volume')"
-          class="text-left rounded-2xl p-4 border transition bg-slate-900/70 border-slate-800 hover:border-slate-700"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold text-white">Volume Restore</span>
-            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Drive / Mount</span>
-          </div>
-          <p class="mt-1.5 text-xs text-slate-400">Pulihkan seluruh root volume/partisi ke drive atau mountpoint target dengan opsi mirror &amp; verifikasi.</p>
-        </button>
-
-        <button
-          id="mode-card-bmr"
-          onclick="switchRestoreMode('bmr')"
-          class="text-left rounded-2xl p-4 border transition bg-slate-900/70 border-slate-800 hover:border-slate-700"
-        >
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold text-white">BMR (Bare-Metal Recovery)</span>
-            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">OS / System</span>
-          </div>
-          <p class="mt-1.5 text-xs text-slate-400">Capture layout disk/partisi, buat Recovery Kit WinPE/Linux Live, atau restore ke disk offline.</p>
-        </button>
-      </div>
-
-      <!-- ================================================================ -->
-      <!-- SUB-PANEL A: FILE / FOLDER RESTORE                               -->
-      <!-- ================================================================ -->
-      <section id="panel-restore-file" class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <!-- SUB-PANEL A: FILES & FOLDERS -->
+      <section id="panel-restore-file" class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-semibold text-white">File &amp; Folder Restore</h3>
-            <p class="text-xs text-slate-400">Pilih file atau folder dari snapshot di bawah. Jika tidak ada yang dicentang, seluruh snapshot akan dipulihkan.</p>
+            <h3 class="text-sm font-bold text-forest">3. Select Files &amp; Destination</h3>
+            <p class="text-xs text-forest/60">Leave unchecked to restore everything in this recovery point</p>
           </div>
           <div class="flex items-center gap-2">
             <input
               id="file-search-input"
               type="text"
-              placeholder="Cari nama file/folder..."
+              placeholder="Search files..."
               onkeydown="if(event.key==='Enter') browseSnapshot(currentBrowseDir)"
-              class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-48 sm:w-56"
+              class="rounded-xl bg-canvas border border-sage px-3 py-1.5 text-xs text-forest placeholder-forest/40 focus:outline-none focus:border-olive w-44 sm:w-52"
             />
-            <button
-              onclick="browseSnapshot(currentBrowseDir)"
-              class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-            >
-              Cari
-            </button>
+            <button onclick="browseSnapshot(currentBrowseDir)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/70 hover:bg-sage text-forest transition">Search</button>
           </div>
         </div>
 
-        <!-- Breadcrumb & Back Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950/80 border border-slate-800 px-3.5 py-2 text-xs font-mono">
+        <!-- Path Breadcrumb -->
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono">
           <div class="flex items-center gap-2 overflow-x-auto">
-            <button
-              id="btn-browse-up"
-              onclick="browseParentDir()"
-              class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-40"
-              disabled
-            >
-              ↑ Naik
-            </button>
-            <span class="text-slate-500">Path:</span>
-            <span id="browse-current-dir" class="text-cyan-300">/</span>
+            <button id="btn-browse-up" onclick="browseParentDir()" class="px-2.5 py-1 rounded-lg bg-white border border-sage hover:bg-sage/60 text-forest font-semibold disabled:opacity-40" disabled>↑ Up</button>
+            <span id="browse-current-dir" class="text-olive font-semibold">/</span>
           </div>
-          <span id="browse-count" class="text-slate-500">0 item</span>
+          <span id="browse-count" class="text-forest/60">0 items</span>
         </div>
 
-        <!-- Snapshot Tree Table -->
-        <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-72 overflow-y-auto">
-          <table class="min-w-full divide-y divide-slate-800 text-xs">
-            <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider sticky top-0">
+        <!-- File Browser Table -->
+        <div class="overflow-x-auto rounded-xl border border-sage max-h-64 overflow-y-auto">
+          <table class="min-w-full divide-y divide-sage/60 text-xs">
+            <thead class="bg-canvas text-forest/65 uppercase sticky top-0">
               <tr>
-                <th class="px-3 py-2.5 text-left w-10">Pilih</th>
-                <th class="px-3 py-2.5 text-left">Nama / Path</th>
-                <th class="px-3 py-2.5 text-left w-20">Tipe</th>
-                <th class="px-3 py-2.5 text-right w-28">Ukuran</th>
-                <th class="px-3 py-2.5 text-left w-44">Dimodifikasi</th>
+                <th class="px-3 py-2.5 text-left w-10">Pick</th>
+                <th class="px-3 py-2.5 text-left">Name</th>
+                <th class="px-3 py-2.5 text-right w-24">Size</th>
+                <th class="px-3 py-2.5 text-left w-40">Modified</th>
               </tr>
             </thead>
-            <tbody id="browse-tbody" class="divide-y divide-slate-800/70 bg-slate-950/40">
-              <tr>
-                <td colspan="5" class="px-4 py-8 text-center text-slate-500">Pilih snapshot untuk melihat daftar file...</td>
-              </tr>
+            <tbody id="browse-tbody" class="divide-y divide-sage/40 bg-white">
+              <tr><td colspan="4" class="px-4 py-8 text-center text-forest/50">Select a recovery point above...</td></tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Selected Items Chips -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-400">Item Dipilih untuk Restore (<span id="selected-paths-count">0</span>)</span>
-            <button onclick="clearSelectedPaths()" class="text-xs text-slate-400 hover:text-rose-300 underline">Hapus Semua Pilihan</button>
+        <!-- Selected Chips -->
+        <div id="selected-paths-wrap" class="hidden space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-forest">Selected (<span id="selected-paths-count">0</span>)</span>
+            <button onclick="clearSelectedPaths()" class="text-olive hover:underline font-medium">Clear</button>
           </div>
-          <div id="selected-paths-list" class="flex flex-wrap gap-2 min-h-[2rem] rounded-lg bg-slate-950/60 border border-slate-800 p-2.5 text-xs">
-            <span class="text-slate-500">Belum ada item spesifik dipilih (akan me-restore seluruh snapshot).</span>
-          </div>
+          <div id="selected-paths-list" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- File Restore Form -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <div class="md:col-span-2">
-            <label for="file-target-path" class="block text-xs font-medium text-slate-400 mb-1.5">Folder Tujuan Restore (Target Path)</label>
+        <!-- Destination + Action -->
+        <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-sage/70">
+          <div class="flex-1">
+            <label for="file-target-path" class="block text-xs font-semibold text-forest/75 mb-1">Restore Destination Folder</label>
             <input
               id="file-target-path"
               type="text"
-              placeholder="Contoh: C:/restore_output atau /tmp/restore_output"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              placeholder="e.g. C:/restore_output or /tmp/restore"
+              class="w-full rounded-xl bg-canvas border border-mint/60 px-3.5 py-2.5 text-sm font-mono text-forest placeholder-forest/40 focus:outline-none focus:ring-2 focus:ring-olive/40"
             />
           </div>
-          <div>
-            <label for="file-overwrite" class="block text-xs font-medium text-slate-400 mb-1.5">Kebijakan Overwrite</label>
-            <select
-              id="file-overwrite"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500"
+          <div class="flex items-end">
+            <button
+              onclick="startFileRestore()"
+              class="restore-action-btn w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50"
             >
-              <option value="if-changed" selected>if-changed (Timpa jika berbeda)</option>
-              <option value="always">always (Selalu timpa)</option>
-              <option value="if-newer">if-newer (Timpa jika lebih baru)</option>
-              <option value="never">never (Jangan timpa file lama)</option>
-            </select>
+              Restore Files
+            </button>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800">
-          <div class="flex flex-wrap items-center gap-5 text-xs text-slate-300">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="file-verify" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-indigo-500" />
-              <span>Verifikasi integritas file (<code class="font-mono text-slate-400">--verify</code>)</span>
+        <!-- Collapsible Advanced Options -->
+        <details class="rounded-xl bg-canvas border border-sage px-4 py-3 text-xs">
+          <summary class="cursor-pointer font-semibold text-forest/80 hover:text-forest select-none flex items-center justify-between">
+            <span>Advanced Options (Overwrite, Verify, Dry-Run)</span>
+            <span class="text-olive">▾</span>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-sage flex flex-wrap items-center gap-5">
+            <div class="flex items-center gap-2">
+              <label for="file-overwrite" class="text-forest/75 font-medium">Overwrite:</label>
+              <select id="file-overwrite" class="rounded-lg bg-white border border-sage px-2.5 py-1 text-xs text-forest">
+                <option value="if-changed" selected>If changed</option>
+                <option value="always">Always</option>
+                <option value="if-newer">If newer</option>
+                <option value="never">Never</option>
+              </select>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-forest">
+              <input id="file-verify" type="checkbox" checked class="accent-olive rounded" />
+              <span>Verify files</span>
             </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="file-dry-run" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-amber-500" />
-              <span class="text-amber-300">Dry-Run (Simulasi tanpa menulis file)</span>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-forest">
+              <input id="file-dry-run" type="checkbox" class="accent-olive rounded" />
+              <span>Simulate only (Dry-Run)</span>
             </label>
           </div>
-
-          <button
-            onclick="startFileRestore()"
-            class="restore-action-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Mulai File/Folder Restore
-          </button>
-        </div>
+        </details>
       </section>
 
-      <!-- ================================================================ -->
-      <!-- SUB-PANEL B: VOLUME RESTORE                                      -->
-      <!-- ================================================================ -->
-      <section id="panel-restore-volume" class="hidden rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 shadow-xl">
-        <div class="border-b border-slate-800 pb-4">
-          <h3 class="text-base font-semibold text-white">Volume Restore</h3>
-          <p class="text-xs text-slate-400">Pulihkan satu volume penuh dari snapshot ke drive atau mountpoint tujuan. Proteksi aktif mencegah penimpaan langsung pada drive OS berjalan.</p>
+      <!-- SUB-PANEL B: VOLUME RESTORE -->
+      <section id="panel-restore-volume" class="hidden rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-forest">3. Volume Restore</h3>
+          <p class="text-xs text-forest/60">Restore an entire backed-up volume to a secondary drive or mountpoint (live OS drive is protected).</p>
         </div>
 
-        <!-- Detected Host Volumes -->
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-slate-400">Volume / Drive Terdeteksi di Host (klik volume non-sistem untuk mengisi target)</span>
-            <button onclick="loadHostVolumes()" class="text-xs text-cyan-400 hover:text-cyan-300 underline">Refresh Drive</button>
-          </div>
-          <div id="host-volumes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div class="text-xs text-slate-500">Memuat daftar volume host...</div>
-          </div>
+        <div id="host-volumes-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="text-xs text-forest/50">Detecting host drives...</div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label for="vol-source-select" class="block text-xs font-medium text-slate-400 mb-1.5">Source Volume di Snapshot</label>
-            <select
-              id="vol-source-select"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="/">/ (Seluruh Snapshot)</option>
+            <label for="vol-source-select" class="block text-xs font-semibold text-forest/75 mb-1">Source Volume in Snapshot</label>
+            <select id="vol-source-select" class="w-full rounded-xl bg-canvas border border-mint/60 px-3 py-2.5 text-sm font-mono text-forest">
+              <option value="/">/ (Entire Snapshot)</option>
             </select>
           </div>
           <div>
-            <label for="vol-target-path" class="block text-xs font-medium text-slate-400 mb-1.5">Target Drive / Mountpoint</label>
-            <input
-              id="vol-target-path"
-              type="text"
-              placeholder="Contoh: D:\ atau /mnt/restore_vol"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
-            />
-          </div>
-          <div>
-            <label for="vol-overwrite" class="block text-xs font-medium text-slate-400 mb-1.5">Kebijakan Overwrite</label>
-            <select
-              id="vol-overwrite"
-              class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-cyan-500"
-            >
-              <option value="always" selected>always (Timpa semua file)</option>
-              <option value="if-changed">if-changed</option>
-              <option value="if-newer">if-newer</option>
-              <option value="never">never</option>
-            </select>
+            <label for="vol-target-path" class="block text-xs font-semibold text-forest/75 mb-1">Target Drive / Folder</label>
+            <input id="vol-target-path" type="text" placeholder="e.g. D:\ or /mnt/restore" class="w-full rounded-xl bg-canvas border border-mint/60 px-3.5 py-2.5 text-sm font-mono text-forest placeholder-forest/40 focus:outline-none focus:ring-2 focus:ring-olive/40" />
           </div>
         </div>
 
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3 text-xs">
-          <div class="flex flex-wrap items-center gap-5 text-slate-300">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="vol-mirror-delete" type="checkbox" onchange="toggleVolumeDangerBox()" class="rounded border-slate-600 bg-slate-900 text-rose-500" />
-              <span class="text-rose-300 font-medium">Mirror Mode (<code class="font-mono">--delete</code> — hapus file target yang tidak ada di snapshot)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="vol-verify" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-cyan-500" />
-              <span>Verifikasi (<code class="font-mono">--verify</code>)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="vol-dry-run" type="checkbox" onchange="toggleVolumeDangerBox()" class="rounded border-slate-600 bg-slate-900 text-amber-500" />
-              <span class="text-amber-300">Dry-Run (Simulasi)</span>
-            </label>
+        <details class="rounded-xl bg-canvas border border-sage px-4 py-3 text-xs">
+          <summary class="cursor-pointer font-semibold text-forest/80 select-none flex items-center justify-between">
+            <span>Volume Options (Overwrite, Mirror --delete, Verify, Dry-Run)</span>
+            <span class="text-olive">▾</span>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-sage space-y-3">
+            <div class="flex flex-wrap items-center gap-5">
+              <select id="vol-overwrite" class="rounded-lg bg-white border border-sage px-2.5 py-1 text-xs text-forest">
+                <option value="always" selected>Overwrite: Always</option>
+                <option value="if-changed">Overwrite: If changed</option>
+                <option value="if-newer">Overwrite: If newer</option>
+                <option value="never">Overwrite: Never</option>
+              </select>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-red-700 font-medium">
+                <input id="vol-mirror-delete" type="checkbox" onchange="toggleVolumeDangerBox()" class="accent-red-600 rounded" />
+                <span>Mirror (--delete extra files)</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-forest">
+                <input id="vol-verify" type="checkbox" checked class="accent-olive rounded" />
+                <span>Verify</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-forest">
+                <input id="vol-dry-run" type="checkbox" onchange="toggleVolumeDangerBox()" class="accent-olive rounded" />
+                <span>Dry-Run</span>
+              </label>
+            </div>
+            <div id="vol-confirm-box" class="hidden rounded-lg bg-red-50 border border-red-200 p-2.5 text-red-800">
+              <label class="inline-flex items-center gap-2 cursor-pointer">
+                <input id="vol-confirm-destructive" type="checkbox" class="accent-red-600" />
+                <span>Confirm: Mirror mode will delete files on the target not present in the snapshot.</span>
+              </label>
+            </div>
           </div>
-
-          <div id="vol-confirm-box" class="hidden rounded-lg bg-rose-950/40 border border-rose-500/30 p-3">
-            <label class="inline-flex items-start gap-2.5 cursor-pointer text-rose-200">
-              <input id="vol-confirm-destructive" type="checkbox" class="mt-0.5 rounded border-rose-500 bg-slate-900 text-rose-500" />
-              <span>Saya memahami mode <strong>Mirror (--delete)</strong> akan menghapus file pada volume tujuan yang tidak ada di dalam snapshot.</span>
-            </label>
-          </div>
-        </div>
+        </details>
 
         <div class="flex justify-end">
-          <button
-            onclick="startVolumeRestore()"
-            class="restore-action-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Mulai Volume Restore
+          <button onclick="startVolumeRestore()" class="restore-action-btn px-6 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50">
+            Start Volume Restore
           </button>
         </div>
       </section>
 
-      <!-- ================================================================ -->
-      <!-- SUB-PANEL C: BMR (BARE-METAL RECOVERY)                           -->
-      <!-- ================================================================ -->
-      <section id="panel-restore-bmr" class="hidden space-y-6">
-        <!-- BMR Step 1: System Profile -->
-        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-4 shadow-xl">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <!-- SUB-PANEL C: BMR (BARE-METAL RECOVERY) -->
+      <section id="panel-restore-bmr" class="hidden space-y-4">
+        <!-- BMR Profile & Recovery Kit Combined Simply -->
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 class="text-base font-semibold text-white">1. Profil Sistem &amp; Layout Disk (BMR Metadata)</h3>
-              <p class="text-xs text-slate-400">Menyimpan informasi OS, mode firmware (UEFI/BIOS), disk, dan tabel partisi ke <code class="font-mono text-slate-300">bmr_profile.json</code> dan repositori Restic.</p>
+              <h3 class="text-sm font-bold text-forest">System Layout &amp; Bootable Recovery Kit</h3>
+              <p class="text-xs text-forest/60">Save your disk/partition layout and download a ready-to-run WinPE / Linux Live recovery script.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button
-                onclick="loadBmrProfile()"
-                class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              >
-                Refresh Profil
-              </button>
-              <button
-                id="btn-bmr-capture"
-                onclick="captureBmrProfile()"
-                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition disabled:opacity-50"
-              >
-                Capture &amp; Backup BMR Profile
-              </button>
+            <button id="btn-bmr-capture" onclick="captureBmrProfile()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sage hover:bg-mint text-forest transition w-fit disabled:opacity-50">
+              Save System Profile
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="rounded-xl bg-canvas border border-sage p-3">
+              <div class="text-forest/60">Host</div>
+              <div id="bmr-hostname" class="mt-0.5 font-mono font-bold text-forest">—</div>
+            </div>
+            <div class="rounded-xl bg-canvas border border-sage p-3">
+              <div class="text-forest/60">Firmware</div>
+              <div id="bmr-firmware" class="mt-0.5 font-mono font-bold text-olive">—</div>
+            </div>
+            <div class="rounded-xl bg-canvas border border-sage p-3">
+              <div class="text-forest/60">Disks / Partitions</div>
+              <div id="bmr-disk-count" class="mt-0.5 font-mono font-bold text-forest">—</div>
+            </div>
+            <div class="rounded-xl bg-canvas border border-sage p-3">
+              <div class="text-forest/60">Profile Saved</div>
+              <div id="bmr-file-status" class="mt-0.5 font-mono font-semibold text-forest">—</div>
             </div>
           </div>
 
-          <div id="bmr-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
-              <div class="text-slate-400">Hostname</div>
-              <div id="bmr-hostname" class="mt-1 font-mono font-semibold text-white">—</div>
-            </div>
-            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
-              <div class="text-slate-400">Sistem Operasi</div>
-              <div id="bmr-os" class="mt-1 font-mono font-semibold text-white truncate">—</div>
-            </div>
-            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
-              <div class="text-slate-400">Firmware</div>
-              <div id="bmr-firmware" class="mt-1 font-mono font-semibold text-amber-300">—</div>
-            </div>
-            <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3">
-              <div class="text-slate-400">Status File Profil</div>
-              <div id="bmr-file-status" class="mt-1 font-mono font-semibold text-slate-300">—</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div class="rounded-xl border border-slate-800 overflow-hidden">
-              <div class="px-3.5 py-2 bg-slate-950/80 border-b border-slate-800 text-xs font-semibold text-slate-300">Disk Fisik Terdeteksi</div>
-              <div class="overflow-x-auto max-h-44 overflow-y-auto">
-                <table class="min-w-full divide-y divide-slate-800 text-xs">
-                  <thead class="bg-slate-950/40 text-slate-400">
-                    <tr>
-                      <th class="px-3 py-2 text-left">Disk</th>
-                      <th class="px-3 py-2 text-left">Model</th>
-                      <th class="px-3 py-2 text-left">Style</th>
-                      <th class="px-3 py-2 text-right">Ukuran</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bmr-disks-tbody" class="divide-y divide-slate-800/60">
-                    <tr><td colspan="4" class="px-3 py-4 text-center text-slate-500">Memuat disk...</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="rounded-xl border border-slate-800 overflow-hidden">
-              <div class="px-3.5 py-2 bg-slate-950/80 border-b border-slate-800 text-xs font-semibold text-slate-300">Partisi Terdeteksi</div>
-              <div class="overflow-x-auto max-h-44 overflow-y-auto">
-                <table class="min-w-full divide-y divide-slate-800 text-xs">
-                  <thead class="bg-slate-950/40 text-slate-400">
-                    <tr>
-                      <th class="px-3 py-2 text-left">Disk / Part</th>
-                      <th class="px-3 py-2 text-left">Mount / Drive</th>
-                      <th class="px-3 py-2 text-left">FS</th>
-                      <th class="px-3 py-2 text-right">Ukuran</th>
-                    </tr>
-                  </thead>
-                  <tbody id="bmr-parts-tbody" class="divide-y divide-slate-800/60">
-                    <tr><td colspan="4" class="px-3 py-4 text-center text-slate-500">Memuat partisi...</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- BMR Step 2: Generate Bootable Recovery Kit -->
-        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-4 shadow-xl">
-          <div class="border-b border-slate-800 pb-4">
-            <h3 class="text-base font-semibold text-white">2. Generator Bootable BMR Recovery Kit (WinPE / Linux Live USB)</h3>
-            <p class="text-xs text-slate-400">Buat skrip pemulihan bare-metal (partisi disk, restore Restic, dan perbaikan bootloader <code class="font-mono">bcdboot</code> / <code class="font-mono">grub-install</code>) tanpa menyimpan password plaintext di dalam skrip.</p>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-sage/70">
             <div>
-              <label for="bmr-kit-os" class="block text-xs font-medium text-slate-400 mb-1">Target OS Recovery</label>
-              <select id="bmr-kit-os" onchange="onBmrKitOsChange()" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100">
-                <option value="windows">Windows (WinPE PowerShell)</option>
-                <option value="linux">Linux (Live USB Bash)</option>
+              <label for="bmr-kit-os" class="block text-xs font-semibold text-forest/75 mb-1">Recovery OS</label>
+              <select id="bmr-kit-os" onchange="onBmrKitOsChange()" class="w-full rounded-xl bg-canvas border border-sage px-3 py-2 text-xs text-forest">
+                <option value="windows">Windows (WinPE)</option>
+                <option value="linux">Linux (Live USB)</option>
               </select>
             </div>
             <div>
-              <label for="bmr-kit-firmware" class="block text-xs font-medium text-slate-400 mb-1">Firmware</label>
-              <select id="bmr-kit-firmware" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100">
+              <label for="bmr-kit-firmware" class="block text-xs font-semibold text-forest/75 mb-1">Boot Mode</label>
+              <select id="bmr-kit-firmware" class="w-full rounded-xl bg-canvas border border-sage px-3 py-2 text-xs text-forest">
                 <option value="UEFI">UEFI (GPT)</option>
-                <option value="BIOS">Legacy BIOS (MBR)</option>
+                <option value="BIOS">BIOS (MBR)</option>
               </select>
             </div>
             <div>
-              <label for="bmr-kit-disk" class="block text-xs font-medium text-slate-400 mb-1">Target Disk</label>
-              <input id="bmr-kit-disk" type="text" value="0" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100" />
+              <label for="bmr-kit-disk" class="block text-xs font-semibold text-forest/75 mb-1">Target Disk</label>
+              <input id="bmr-kit-disk" type="text" value="0" class="w-full rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono text-forest" />
             </div>
             <div>
-              <label for="bmr-kit-mount" class="block text-xs font-medium text-slate-400 mb-1">Target Mount</label>
-              <input id="bmr-kit-mount" type="text" value="W:\" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100" />
-            </div>
-            <div>
-              <label for="bmr-kit-subpath" class="block text-xs font-medium text-slate-400 mb-1">Subpath Snapshot (opsional)</label>
-              <input id="bmr-kit-subpath" type="text" placeholder="Contoh: /C atau /" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-mono text-slate-100" />
+              <label for="bmr-kit-mount" class="block text-xs font-semibold text-forest/75 mb-1">Target Mount</label>
+              <input id="bmr-kit-mount" type="text" value="W:\" class="w-full rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono text-forest" />
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3">
-            <button
-              onclick="generateBmrKit()"
-              class="px-4 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition"
-            >
-              Generate Recovery Script
-            </button>
-            <button
-              id="btn-download-kit"
-              onclick="downloadBmrKit()"
-              class="hidden px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition"
-            >
-              Download Script
-            </button>
-            <button
-              id="btn-copy-kit"
-              onclick="copyBmrKit()"
-              class="hidden px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-            >
-              Copy Script
-            </button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="generateBmrKit()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition">Generate Recovery Kit</button>
+            <button id="btn-download-kit" onclick="downloadBmrKit()" class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-forest hover:bg-olive text-white transition">Download Script</button>
+            <button id="btn-copy-kit" onclick="copyBmrKit()" class="hidden px-4 py-2 rounded-xl text-xs font-semibold bg-sage hover:bg-mint text-forest transition">Copy Script</button>
           </div>
 
-          <div id="bmr-kit-output" class="hidden space-y-3 pt-2">
-            <div class="rounded-xl bg-amber-950/30 border border-amber-500/30 p-4 space-y-1.5">
-              <div class="text-xs font-semibold text-amber-300 uppercase tracking-wider">Checklist Pemulihan Bare-Metal</div>
-              <ol id="bmr-kit-checklist" class="list-decimal list-inside text-xs text-slate-300 space-y-1"></ol>
-            </div>
-            <div class="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
-              <div class="px-4 py-2 border-b border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
-                <span id="bmr-kit-filename">script</span>
-                <span>Preview</span>
+          <div id="bmr-kit-output" class="hidden space-y-3">
+            <ol id="bmr-kit-checklist" class="list-decimal list-inside text-xs text-forest/85 bg-sage/40 border border-sage rounded-xl p-3.5 space-y-1"></ol>
+            <pre id="bmr-kit-script" class="p-4 rounded-xl bg-forest text-sage text-xs font-mono overflow-x-auto max-h-60 overflow-y-auto"></pre>
+          </div>
+        </div>
+
+        <!-- Collapsible Offline Target-Disk BMR Restore -->
+        <details class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
+          <summary class="cursor-pointer text-sm font-bold text-forest select-none flex items-center justify-between">
+            <span>Offline Target-Disk Restore (for WinPE / Live USB)</span>
+            <span class="text-olive text-xs font-semibold">Expand ▾</span>
+          </summary>
+          <div class="mt-4 pt-4 border-t border-sage space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="bmr-source-vol" class="block text-xs font-semibold text-forest/75 mb-1">Snapshot Root</label>
+                <input id="bmr-source-vol" type="text" placeholder="/ or /C" class="w-full rounded-xl bg-canvas border border-sage px-3.5 py-2 text-sm font-mono text-forest" />
               </div>
-              <pre id="bmr-kit-script" class="p-4 text-xs font-mono text-emerald-200 overflow-x-auto max-h-72 overflow-y-auto"></pre>
+              <div>
+                <label for="bmr-target-path" class="block text-xs font-semibold text-forest/75 mb-1">Mounted Offline Target</label>
+                <input id="bmr-target-path" type="text" placeholder="W:\ or /mnt/target" class="w-full rounded-xl bg-canvas border border-sage px-3.5 py-2 text-sm font-mono text-forest" />
+              </div>
             </div>
-          </div>
-        </div>
-
-        <!-- BMR Step 3: Offline Target-Disk BMR Restore -->
-        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-4 shadow-xl">
-          <div class="border-b border-slate-800 pb-4">
-            <h3 class="text-base font-semibold text-white">3. Offline Target-Disk BMR Restore</h3>
-            <p class="text-xs text-slate-400">Gunakan fitur ini jika <code class="font-mono">backup-agent</code> dijalankan dari WinPE / Linux Live USB atau saat memulihkan snapshot OS ke disk sekunder yang sedang di-mount (misal <code class="font-mono">W:\</code> atau <code class="font-mono">/mnt/target</code>).</p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label for="bmr-source-vol" class="block text-xs font-medium text-slate-400 mb-1.5">Root / Volume di Snapshot</label>
-              <input id="bmr-source-vol" type="text" placeholder="/ (atau /C)" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm font-mono text-slate-100" />
+            <div class="flex flex-wrap items-center gap-4 text-xs text-forest">
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input id="bmr-verify" type="checkbox" checked class="accent-olive" /><span>Verify</span></label>
+              <label class="inline-flex items-center gap-2 cursor-pointer"><input id="bmr-dry-run" type="checkbox" class="accent-olive" /><span>Dry-Run</span></label>
+              <label class="inline-flex items-center gap-2 cursor-pointer text-red-700 font-medium"><input id="bmr-confirm-destructive" type="checkbox" class="accent-red-600" /><span>Confirm offline disk overwrite</span></label>
             </div>
-            <div>
-              <label for="bmr-target-path" class="block text-xs font-medium text-slate-400 mb-1.5">Target Offline Disk / Mountpoint</label>
-              <input id="bmr-target-path" type="text" placeholder="Contoh: W:\ atau /mnt/target" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3.5 py-2 text-sm font-mono text-slate-100" />
-            </div>
-            <div>
-              <label for="bmr-overwrite" class="block text-xs font-medium text-slate-400 mb-1.5">Kebijakan Overwrite</label>
-              <select id="bmr-overwrite" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-100">
-                <option value="always" selected>always</option>
-                <option value="if-changed">if-changed</option>
-              </select>
-            </div>
+            <button onclick="startBmrRestore()" class="restore-action-btn px-5 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition">Start Offline BMR Restore</button>
           </div>
-
-          <div class="flex flex-wrap items-center gap-5 text-xs text-slate-300">
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="bmr-mirror-delete" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-rose-500" />
-              <span class="text-rose-300">Mirror (<code class="font-mono">--delete</code>)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="bmr-verify" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-amber-500" />
-              <span>Verifikasi (<code class="font-mono">--verify</code>)</span>
-            </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="bmr-dry-run" type="checkbox" class="rounded border-slate-600 bg-slate-900 text-amber-500" />
-              <span class="text-amber-300">Dry-Run (Simulasi)</span>
-            </label>
-          </div>
-
-          <div class="rounded-lg bg-rose-950/40 border border-rose-500/30 p-3 text-xs">
-            <label class="inline-flex items-start gap-2.5 cursor-pointer text-rose-200">
-              <input id="bmr-confirm-destructive" type="checkbox" class="mt-0.5 rounded border-rose-500 bg-slate-900 text-rose-500" />
-              <span>Saya memastikan target path adalah disk/mountpoint offline untuk BMR dan siap menimpa isinya.</span>
-            </label>
-          </div>
-
-          <div class="flex justify-end">
-            <button
-              onclick="startBmrRestore()"
-              class="restore-action-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Jalankan Offline BMR Restore
-            </button>
-          </div>
-        </div>
+        </details>
       </section>
 
-      <!-- Restore History Table (SQLite restore_jobs) -->
-      <section class="rounded-2xl bg-slate-900/80 border border-slate-800 shadow-xl overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-semibold text-white">Riwayat Eksekusi Restore (SQLite)</h2>
-            <p class="text-xs text-slate-400">Menampilkan hingga 100 job restore terakhir dari tabel <code class="font-mono text-slate-300">restore_jobs</code></p>
-          </div>
-          <button
-            onclick="fetchRestoreHistory()"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-          >
-            Refresh
-          </button>
+      <!-- Restore History Table -->
+      <section class="rounded-2xl bg-white border border-sage shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sage flex items-center justify-between">
+          <h2 class="text-sm font-bold text-forest">Restore History</h2>
+          <button onclick="fetchRestoreHistory()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/60 hover:bg-sage text-forest transition">Refresh</button>
         </div>
-
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-800 text-sm">
-            <thead class="bg-slate-950/60 text-xs uppercase tracking-wider text-slate-400">
+          <table class="min-w-full divide-y divide-sage/70 text-xs sm:text-sm">
+            <thead class="bg-canvas text-[11px] uppercase tracking-wider text-forest/65">
               <tr>
-                <th class="px-4 py-3 text-left font-medium">ID</th>
-                <th class="px-4 py-3 text-left font-medium">Waktu Mulai</th>
-                <th class="px-4 py-3 text-left font-medium">Mode</th>
-                <th class="px-4 py-3 text-left font-medium">Snapshot</th>
-                <th class="px-4 py-3 text-left font-medium">Target</th>
-                <th class="px-4 py-3 text-left font-medium">Status</th>
-                <th class="px-4 py-3 text-right font-medium">File / Data</th>
-                <th class="px-4 py-3 text-right font-medium">Durasi</th>
-                <th class="px-4 py-3 text-left font-medium">Log</th>
+                <th class="px-4 py-3 text-left font-semibold">Date &amp; Time</th>
+                <th class="px-4 py-3 text-left font-semibold">Mode</th>
+                <th class="px-4 py-3 text-left font-semibold">Target</th>
+                <th class="px-4 py-3 text-left font-semibold">Status</th>
+                <th class="px-4 py-3 text-right font-semibold">Restored</th>
+                <th class="px-4 py-3 text-left font-semibold">Log</th>
               </tr>
             </thead>
-            <tbody id="restore-history-tbody" class="divide-y divide-slate-800/70">
-              <tr>
-                <td colspan="9" class="px-6 py-8 text-center text-slate-500">Memuat riwayat restore...</td>
-              </tr>
+            <tbody id="restore-history-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="6" class="px-6 py-8 text-center text-forest/50">Loading restore history...</td></tr>
             </tbody>
           </table>
         </div>
@@ -784,226 +569,176 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- VIEW 3: SCHEDULE, VSS & OS SERVICE                                     -->
+    <!-- TAB 3: SCHEDULE & APP                                                  -->
     <!-- ====================================================================== -->
-    <div id="view-schedule" class="hidden space-y-6">
+    <div id="view-schedule" class="hidden space-y-5">
 
-      <!-- Automatic Schedule & VSS Card -->
-      <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-6 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div>
-            <h2 class="text-base font-semibold text-white">Jadwal Backup Otomatis &amp; Windows VSS</h2>
-            <p class="text-xs text-slate-400">Atur frekuensi backup otomatis (1x sehari, beberapa kali dalam 1 hari, atau mingguan) dan backup file terbuka dengan VSS.</p>
-          </div>
-          <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs font-semibold text-slate-200">
-            <input id="sched-enabled" type="checkbox" onchange="updateScheduleFormVisibility()" class="rounded border-slate-600 bg-slate-900 text-indigo-500" />
-            <span>Aktifkan Jadwal Otomatis</span>
+      <!-- Automatic Schedule + VSS Card -->
+      <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-5">
+        <div>
+          <h2 class="text-base font-bold text-forest">Automatic Backup Schedule</h2>
+          <p class="text-xs text-forest/65">Pick how often you want your files backed up automatically.</p>
+        </div>
+
+        <!-- Simple 4-Option Segmented Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <label class="sched-mode-card cursor-pointer rounded-xl border-2 border-sage bg-white p-3.5 transition hover:border-mint">
+            <input type="radio" name="sched-mode" value="disabled" onchange="updateScheduleFormVisibility()" class="sr-only" />
+            <div class="text-sm font-bold text-forest">Manual</div>
+            <div class="text-[11px] text-forest/65 mt-0.5">Off (backup yourself)</div>
+          </label>
+          <label class="sched-mode-card cursor-pointer rounded-xl border-2 border-sage bg-white p-3.5 transition hover:border-mint">
+            <input type="radio" name="sched-mode" value="daily" onchange="updateScheduleFormVisibility()" class="sr-only" />
+            <div class="text-sm font-bold text-forest">Once a Day</div>
+            <div class="text-[11px] text-forest/65 mt-0.5">1x daily at set time</div>
+          </label>
+          <label class="sched-mode-card cursor-pointer rounded-xl border-2 border-sage bg-white p-3.5 transition hover:border-mint">
+            <input type="radio" name="sched-mode" value="multiple_daily" onchange="updateScheduleFormVisibility()" class="sr-only" />
+            <div class="text-sm font-bold text-forest">Multiple / Day</div>
+            <div class="text-[11px] text-forest/65 mt-0.5">Several times or hourly</div>
+          </label>
+          <label class="sched-mode-card cursor-pointer rounded-xl border-2 border-sage bg-white p-3.5 transition hover:border-mint">
+            <input type="radio" name="sched-mode" value="weekly" onchange="updateScheduleFormVisibility()" class="sr-only" />
+            <div class="text-sm font-bold text-forest">Weekly</div>
+            <div class="text-[11px] text-forest/65 mt-0.5">Choose days of week</div>
           </label>
         </div>
 
-        <!-- Schedule Mode Selector -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <label class="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 hover:border-indigo-500/60 transition flex items-start gap-2.5">
-            <input type="radio" name="sched-mode" value="daily" onchange="updateScheduleFormVisibility()" class="mt-0.5 text-indigo-500 bg-slate-900 border-slate-600" />
-            <div>
-              <div class="text-sm font-semibold text-white">1x Sehari (Daily)</div>
-              <div class="text-xs text-slate-400 mt-0.5">Jalan otomatis setiap hari di jam yang ditentukan.</div>
-            </div>
-          </label>
-          <label class="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 hover:border-indigo-500/60 transition flex items-start gap-2.5">
-            <input type="radio" name="sched-mode" value="multiple_daily" onchange="updateScheduleFormVisibility()" class="mt-0.5 text-indigo-500 bg-slate-900 border-slate-600" />
-            <div>
-              <div class="text-sm font-semibold text-white">Beberapa Kali Sehari</div>
-              <div class="text-xs text-slate-400 mt-0.5">Banyak jam dalam 1 hari atau interval tiap N jam.</div>
-            </div>
-          </label>
-          <label class="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 hover:border-indigo-500/60 transition flex items-start gap-2.5">
-            <input type="radio" name="sched-mode" value="weekly" onchange="updateScheduleFormVisibility()" class="mt-0.5 text-indigo-500 bg-slate-900 border-slate-600" />
-            <div>
-              <div class="text-sm font-semibold text-white">Mingguan (Weekly)</div>
-              <div class="text-xs text-slate-400 mt-0.5">Pilih hari tertentu dalam seminggu &amp; jam eksekusi.</div>
-            </div>
-          </label>
-          <label class="cursor-pointer rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 hover:border-slate-700 transition flex items-start gap-2.5">
-            <input type="radio" name="sched-mode" value="disabled" onchange="updateScheduleFormVisibility()" class="mt-0.5 text-slate-500 bg-slate-900 border-slate-600" />
-            <div>
-              <div class="text-sm font-semibold text-slate-300">Manual Saja</div>
-              <div class="text-xs text-slate-500 mt-0.5">Jadwal otomatis nonaktif; hanya klik Backup Now.</div>
-            </div>
-          </label>
+        <!-- Dynamic Mode Inputs -->
+        <div id="sched-box-daily" class="hidden rounded-xl bg-canvas border border-sage p-4 flex items-center gap-4">
+          <label for="sched-daily-time" class="text-xs font-semibold text-forest">Run every day at:</label>
+          <input id="sched-daily-time" type="time" value="02:00" class="rounded-xl bg-white border border-mint/70 px-3.5 py-2 text-sm font-mono text-forest" />
         </div>
 
-        <!-- Mode-Specific Controls -->
-        <div id="sched-box-daily" class="hidden rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2">
-          <label for="sched-daily-time" class="block text-xs font-medium text-slate-400">Jam Backup Harian (Waktu Lokal 24-Jam)</label>
-          <input id="sched-daily-time" type="time" value="02:00" class="rounded-lg bg-slate-900 border border-slate-700 px-3.5 py-2 text-sm font-mono text-white" />
-        </div>
-
-        <div id="sched-box-multiple" class="hidden rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-4">
-          <div class="flex flex-wrap items-center gap-4 text-xs">
-            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200">
-              <input type="radio" name="sched-multi-strategy" value="fixed_times" checked onchange="updateScheduleFormVisibility()" class="text-indigo-500 bg-slate-900 border-slate-600" />
-              <span>Daftar Jam Tertentu dalam 1 Hari (bebas tambah jam)</span>
+        <div id="sched-box-multiple" class="hidden rounded-xl bg-canvas border border-sage p-4 space-y-4">
+          <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-forest">
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="sched-multi-strategy" value="fixed_times" checked onchange="updateScheduleFormVisibility()" class="accent-olive" />
+              <span>Specific times per day</span>
             </label>
-            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-200">
-              <input type="radio" name="sched-multi-strategy" value="interval_hours" onchange="updateScheduleFormVisibility()" class="text-indigo-500 bg-slate-900 border-slate-600" />
-              <span>Interval Setiap N Jam</span>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="sched-multi-strategy" value="interval_hours" onchange="updateScheduleFormVisibility()" class="accent-olive" />
+              <span>Every N hours</span>
             </label>
           </div>
 
           <div id="sched-multi-fixed-box" class="space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <input id="sched-add-time-input" type="time" value="12:00" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-mono text-white" />
-              <button type="button" onclick="addMultiTime()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
-                + Tambah Jam
-              </button>
+            <div class="flex items-center gap-2">
+              <input id="sched-add-time-input" type="time" value="12:00" class="rounded-xl bg-white border border-mint/70 px-3 py-1.5 text-xs font-mono text-forest" />
+              <button type="button" onclick="addMultiTime()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition">+ Add Time</button>
             </div>
             <div id="sched-multi-times-chips" class="flex flex-wrap gap-2"></div>
           </div>
 
-          <div id="sched-multi-interval-box" class="hidden space-y-1.5">
-            <label for="sched-interval-hours" class="block text-xs font-medium text-slate-400">Jalankan Backup Setiap:</label>
-            <select id="sched-interval-hours" class="rounded-lg bg-slate-900 border border-slate-700 px-3.5 py-2 text-sm font-mono text-white">
-              <option value="1">Setiap 1 jam (24x sehari)</option>
-              <option value="2">Setiap 2 jam (12x sehari)</option>
-              <option value="3">Setiap 3 jam (8x sehari)</option>
-              <option value="4">Setiap 4 jam (6x sehari)</option>
-              <option value="6" selected>Setiap 6 jam (4x sehari)</option>
-              <option value="8">Setiap 8 jam (3x sehari)</option>
-              <option value="12">Setiap 12 jam (2x sehari)</option>
+          <div id="sched-multi-interval-box" class="hidden flex items-center gap-3">
+            <label for="sched-interval-hours" class="text-xs font-semibold text-forest">Run every:</label>
+            <select id="sched-interval-hours" class="rounded-xl bg-white border border-mint/70 px-3 py-2 text-sm font-mono text-forest">
+              <option value="1">1 hour</option>
+              <option value="2">2 hours</option>
+              <option value="3">3 hours</option>
+              <option value="4">4 hours</option>
+              <option value="6" selected>6 hours</option>
+              <option value="8">8 hours</option>
+              <option value="12">12 hours</option>
             </select>
           </div>
         </div>
 
-        <div id="sched-box-weekly" class="hidden rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-4">
-          <div class="space-y-2">
-            <span class="block text-xs font-medium text-slate-400">Pilih Hari dalam Seminggu</span>
-            <div class="flex flex-wrap gap-2 text-xs">
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="mon" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Senin</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="tue" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Selasa</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="wed" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Rabu</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="thu" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Kamis</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="fri" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Jumat</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="sat" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Sabtu</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 cursor-pointer"><input type="checkbox" name="sched-weekday" value="sun" class="rounded text-indigo-500 bg-slate-950 border-slate-600" /><span>Minggu</span></label>
-            </div>
+        <div id="sched-box-weekly" class="hidden rounded-xl bg-canvas border border-sage p-4 space-y-4">
+          <div class="flex flex-wrap gap-2 text-xs font-semibold">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="mon" class="accent-olive" /><span>Mon</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="tue" class="accent-olive" /><span>Tue</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="wed" class="accent-olive" /><span>Wed</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="thu" class="accent-olive" /><span>Thu</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="fri" class="accent-olive" /><span>Fri</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="sat" class="accent-olive" /><span>Sat</span></label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sage cursor-pointer text-forest"><input type="checkbox" name="sched-weekday" value="sun" class="accent-olive" /><span>Sun</span></label>
           </div>
-          <div>
-            <label for="sched-weekly-time" class="block text-xs font-medium text-slate-400 mb-1.5">Jam Eksekusi Mingguan</label>
-            <input id="sched-weekly-time" type="time" value="02:00" class="rounded-lg bg-slate-900 border border-slate-700 px-3.5 py-2 text-sm font-mono text-white" />
+          <div class="flex items-center gap-3">
+            <label for="sched-weekly-time" class="text-xs font-semibold text-forest">At time:</label>
+            <input id="sched-weekly-time" type="time" value="02:00" class="rounded-xl bg-white border border-mint/70 px-3.5 py-2 text-sm font-mono text-forest" />
           </div>
         </div>
 
-        <!-- VSS Configuration -->
-        <div class="rounded-xl bg-indigo-950/25 border border-indigo-500/30 p-4 space-y-2.5">
-          <div class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Windows VSS (Backup File yang Sedang Terbuka / Dipakai)</div>
-          <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-200">
-            <input id="sched-use-vss" type="checkbox" checked class="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-500" />
-            <span><strong>Gunakan Volume Shadow Copy Service (<code class="font-mono text-indigo-300">--use-fs-snapshot</code>)</strong> — Memungkinkan Restic mem-backup file yang sedang dibuka/terkunci (dokumen Office, database SQLite, Outlook, dll.) secara konsisten di Windows.</span>
+        <!-- Simple VSS Toggle -->
+        <div class="rounded-xl bg-sage/40 border border-sage p-4 space-y-2">
+          <label class="flex items-start gap-2.5 cursor-pointer text-xs text-forest">
+            <input id="sched-use-vss" type="checkbox" checked class="mt-0.5 accent-olive" />
+            <span><strong>Back up open &amp; in-use files (Windows VSS)</strong> — safely snapshots locked documents and databases without closing your apps.</span>
           </label>
-          <label class="flex items-start gap-2.5 cursor-pointer text-xs text-slate-300">
-            <input id="sched-vss-fallback" type="checkbox" checked class="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-500" />
-            <span><strong>Fallback otomatis tanpa VSS</strong> jika dijalankan secara manual tanpa hak Administrator (saat berjalan sebagai Windows Service <code class="font-mono">LocalSystem</code>, VSS aktif penuh otomatis).</span>
-          </label>
+          <input id="sched-vss-fallback" type="checkbox" checked class="hidden" />
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800">
-          <div class="text-xs text-slate-400">
-            <span>Status Jadwal: </span>
-            <span id="sched-live-summary" class="font-mono text-slate-200">—</span>
-            <span class="mx-2 text-slate-600">|</span>
-            <span>Jadwal Berikutnya: </span>
-            <span id="sched-live-next" class="font-mono text-indigo-300">—</span>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-sage/70">
+          <div class="text-xs text-forest/70">
+            Next scheduled backup: <strong id="sched-live-next" class="font-mono text-olive">—</strong>
           </div>
           <button
             onclick="saveScheduleConfig()"
-            class="px-5 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg transition"
+            class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition"
           >
-            Simpan Jadwal &amp; Pengaturan VSS
+            Save Settings
           </button>
         </div>
       </section>
 
-      <!-- Windows / Linux OS Service Manager Card -->
-      <section class="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 space-y-5 shadow-xl">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <!-- Simple Download Installer Card -->
+      <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold text-white">OS Background Service (Windows Service / Linux systemd)</h2>
-            <p class="text-xs text-slate-400">Jalankan agent otomatis di background saat OS menyala (di Windows berjalan sebagai <code class="font-mono">LocalSystem</code> sehingga VSS aktif otomatis).</p>
+            <h2 class="text-base font-bold text-forest">Install Background App</h2>
+            <p class="text-xs text-forest/65">Run the installer once — the background service, Restic, and Windows VSS start automatically every time your computer boots.</p>
           </div>
-          <button
-            onclick="loadServiceStatus()"
-            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition w-fit"
+          <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-sage/70 text-forest w-fit">
+            <span id="svc-state-dot" class="h-2 w-2 rounded-full bg-olive"></span>
+            <span id="svc-state">Checking...</span>
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <a
+            id="btn-download-msi"
+            href="/api/download/installer"
+            download="KevbeanBackupAgent-Setup.exe"
+            class="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-forest hover:bg-olive text-white shadow-sm transition"
           >
-            Refresh Status Service
-          </button>
-        </div>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="btn-download-msi-label">Download Windows Installer (.exe)</span>
+          </a>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5">
-            <div class="text-slate-400">Nama Service</div>
-            <div id="svc-name" class="mt-1 font-mono font-semibold text-white">—</div>
-          </div>
-          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5">
-            <div class="text-slate-400">Status Service</div>
-            <div id="svc-state" class="mt-1 font-mono font-semibold text-amber-300">—</div>
-          </div>
-          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5">
-            <div class="text-slate-400">Hak Akses &amp; VSS</div>
-            <div id="svc-vss-ready" class="mt-1 font-mono font-semibold text-slate-200">—</div>
-          </div>
-          <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3.5">
-            <div class="text-slate-400">OS Target</div>
-            <div id="svc-os" class="mt-1 font-mono font-semibold text-cyan-300">—</div>
-          </div>
-        </div>
+          <a
+            id="btn-download-exe"
+            href="/api/download/exe"
+            download="backup-agent.exe"
+            class="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-sage hover:bg-mint text-forest transition"
+          >
+            <span id="btn-download-exe-label">Portable App (.exe)</span>
+          </a>
 
-        <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2 text-xs font-mono text-slate-400">
-          <div><span class="text-slate-500">Executable:</span> <span id="svc-exe" class="text-slate-200">—</span></div>
-          <div><span class="text-slate-500">Config    :</span> <span id="svc-cfg" class="text-slate-200">—</span></div>
-          <div><span class="text-slate-500">Database  :</span> <span id="svc-db" class="text-slate-200">—</span></div>
-        </div>
-
-        <!-- Direct Service Control Buttons -->
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button onclick="runServiceAction('install')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">Install Service</button>
-          <button onclick="runServiceAction('start')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">Start Service</button>
-          <button onclick="runServiceAction('stop')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition">Stop Service</button>
-          <button onclick="runServiceAction('uninstall')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-700 hover:bg-rose-600 text-white transition">Uninstall Service</button>
-          <span class="text-xs text-slate-400">*(Tombol langsung membutuhkan hak Administrator / root; jika non-admin, gunakan installer script di bawah.)*</span>
-        </div>
-
-        <!-- Service Installer Script Generator -->
-        <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-semibold text-white">Installer Script (1-Klik Jalankan sebagai Admin / sudo):</span>
-              <select id="svc-script-os" onchange="loadServiceScript()" class="rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1 text-xs text-slate-100">
-                <option value="windows">Windows Service (.ps1)</option>
-                <option value="linux">Linux systemd (.sh)</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="downloadServiceScript()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">Download Script</button>
-              <button onclick="copyServiceScript()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">Copy Script</button>
-            </div>
-          </div>
-          <ol id="svc-script-instructions" class="list-decimal list-inside text-xs text-slate-300 space-y-1"></ol>
-          <pre id="svc-script-preview" class="p-3.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-emerald-200 overflow-x-auto max-h-60 overflow-y-auto"></pre>
+          <a
+            id="btn-download-linux"
+            href="/api/download/linux"
+            download="install-kevbean-linux.sh"
+            class="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage text-forest border border-sage transition"
+          >
+            Linux Installer (.sh)
+          </a>
         </div>
       </section>
     </div>
-  </div>
+  </main>
 
-  <!-- Error Detail Modal -->
-  <div id="error-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeErrorModal()">
-    <div class="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
-      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-        <h3 id="modal-title" class="text-sm font-semibold text-rose-400">Detail Error Log</h3>
-        <button onclick="closeErrorModal()" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded hover:bg-slate-800">✕</button>
+  <!-- Clean Detail Modal -->
+  <div id="error-modal" class="hidden fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeErrorModal()">
+    <div class="w-full max-w-xl rounded-2xl bg-white border border-sage shadow-xl overflow-hidden" onclick="event.stopPropagation()">
+      <div class="px-5 py-4 border-b border-sage flex items-center justify-between bg-canvas">
+        <h3 id="modal-title" class="text-sm font-bold text-forest">Log Details</h3>
+        <button onclick="closeErrorModal()" class="text-forest/60 hover:text-forest text-sm px-2 py-1 rounded-lg hover:bg-sage/60">✕</button>
       </div>
       <div class="p-5">
-        <pre id="modal-body" class="text-xs font-mono text-rose-100 bg-slate-950 border border-slate-800 rounded-xl p-4 whitespace-pre-wrap break-words max-h-96 overflow-y-auto"></pre>
+        <pre id="modal-body" class="text-xs font-mono text-forest bg-canvas border border-sage rounded-xl p-4 whitespace-pre-wrap break-words max-h-80 overflow-y-auto"></pre>
       </div>
     </div>
   </div>
@@ -1021,25 +756,20 @@
     let restoreTabInitialized = false;
     let scheduleTabInitialized = false;
     let multiDailyTimes = ['08:00', '14:00', '20:00'];
-    let lastServiceScript = null;
 
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return '0 B';
       const units = ['B', 'KB', 'MB', 'GB', 'TB'];
       const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-      const val = bytes / Math.pow(1024, idx);
-      return `${val.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+      return `${(bytes / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
     }
 
     function formatDuration(secs) {
       if (secs === null || secs === undefined || isNaN(secs)) return '—';
-      if (secs < 60) return `${Number(secs).toFixed(secs < 10 ? 2 : 1)}s`;
+      if (secs < 60) return `${Number(secs).toFixed(secs < 10 ? 1 : 0)}s`;
       const mins = Math.floor(secs / 60);
       const rem = Math.round(secs % 60);
-      if (mins < 60) return `${mins}m ${rem}s`;
-      const hrs = Math.floor(mins / 60);
-      const remMins = mins % 60;
-      return `${hrs}h ${remMins}m`;
+      return mins < 60 ? `${mins}m ${rem}s` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
     }
 
     function formatDateTime(iso) {
@@ -1047,12 +777,8 @@
       const d = new Date(iso);
       if (isNaN(d.getTime())) return iso;
       return d.toLocaleString('id-ID', {
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
+        year: 'numeric', month: 'short', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
       });
     }
 
@@ -1066,12 +792,12 @@
       const toast = document.getElementById('toast');
       const msgEl = document.getElementById('toast-message');
       const styles = {
-        info: 'bg-indigo-950/70 border-indigo-500/40 text-indigo-200',
-        success: 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200',
-        warning: 'bg-amber-950/70 border-amber-500/40 text-amber-200',
-        error: 'bg-rose-950/70 border-rose-500/40 text-rose-200',
+        info: 'bg-white border-mint text-forest',
+        success: 'bg-sage border-olive/40 text-forest',
+        warning: 'bg-amber-50 border-amber-300 text-amber-900',
+        error: 'bg-red-50 border-red-300 text-red-900',
       };
-      toast.className = `rounded-xl border px-4 py-3 text-sm flex items-center justify-between gap-3 ${styles[variant] || styles.info}`;
+      toast.className = `rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-3 shadow-sm ${styles[variant] || styles.info}`;
       msgEl.textContent = message;
       toast.classList.remove('hidden');
     }
@@ -1083,18 +809,10 @@
     function setConnectionState(online) {
       const dot = document.getElementById('connection-dot');
       const text = document.getElementById('connection-text');
-      if (online) {
-        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
-        text.textContent = 'Live · Polling 1s';
-      } else {
-        dot.className = 'h-2 w-2 rounded-full bg-rose-500';
-        text.textContent = 'Terputus dari agent';
-      }
+      dot.className = online ? 'h-1.5 w-1.5 rounded-full bg-mint' : 'h-1.5 w-1.5 rounded-full bg-red-400';
+      text.textContent = online ? 'Connected' : 'Disconnected';
     }
 
-    // ------------------------------------------------------------------------
-    // Tab Switching
-    // ------------------------------------------------------------------------
     function switchMainTab(tab) {
       const views = {
         backup: document.getElementById('view-backup'),
@@ -1106,17 +824,12 @@
         restore: document.getElementById('nav-tab-restore'),
         schedule: document.getElementById('nav-tab-schedule'),
       };
-      const activeCls = 'px-4 py-2 rounded-lg text-sm font-semibold transition bg-indigo-600 text-white shadow';
-      const inactiveCls = 'px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-300 hover:text-white hover:bg-slate-800/70';
+      const activeCls = 'px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
+      const inactiveCls = 'px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
 
       Object.keys(views).forEach(k => {
-        if (k === tab) {
-          views[k].classList.remove('hidden');
-          btns[k].className = activeCls;
-        } else {
-          views[k].classList.add('hidden');
-          btns[k].className = inactiveCls;
-        }
+        views[k].classList.toggle('hidden', k !== tab);
+        btns[k].className = k === tab ? activeCls : inactiveCls;
       });
 
       if (tab === 'restore' && !restoreTabInitialized) {
@@ -1130,42 +843,19 @@
         scheduleTabInitialized = true;
         loadScheduleConfig();
         loadServiceStatus();
-        loadServiceScript();
+        loadDownloadInfo();
       }
     }
 
     function switchRestoreMode(mode) {
-      const panels = {
-        file: document.getElementById('panel-restore-file'),
-        volume: document.getElementById('panel-restore-volume'),
-        bmr: document.getElementById('panel-restore-bmr'),
-      };
-      const cards = {
-        file: document.getElementById('mode-card-file'),
-        volume: document.getElementById('mode-card-volume'),
-        bmr: document.getElementById('mode-card-bmr'),
-      };
-      const activeStyles = {
-        file: 'text-left rounded-2xl p-4 border transition bg-indigo-500/15 border-indigo-500/60 shadow-lg',
-        volume: 'text-left rounded-2xl p-4 border transition bg-cyan-500/15 border-cyan-500/60 shadow-lg',
-        bmr: 'text-left rounded-2xl p-4 border transition bg-amber-500/15 border-amber-500/60 shadow-lg',
-      };
-      const inactiveStyle = 'text-left rounded-2xl p-4 border transition bg-slate-900/70 border-slate-800 hover:border-slate-700';
-
-      Object.keys(panels).forEach(k => {
-        if (k === mode) {
-          panels[k].classList.remove('hidden');
-          cards[k].className = activeStyles[k];
-        } else {
-          panels[k].classList.add('hidden');
-          cards[k].className = inactiveStyle;
-        }
+      ['file', 'volume', 'bmr'].forEach(k => {
+        document.getElementById(`panel-restore-${k}`).classList.toggle('hidden', k !== mode);
+        document.getElementById(`mode-card-${k}`).className = k === mode
+          ? 'text-left rounded-xl px-4 py-3 border-2 transition border-olive bg-sage/50'
+          : 'text-left rounded-xl px-4 py-3 border-2 transition border-sage bg-white hover:bg-canvas';
       });
     }
 
-    // ------------------------------------------------------------------------
-    // Live Status Rendering
-    // ------------------------------------------------------------------------
     function renderStatus(data) {
       const isRunning = data.status === 'RUNNING';
       const badge = document.getElementById('agent-status-badge');
@@ -1174,217 +864,149 @@
       const opBadge = document.getElementById('agent-op-badge');
       const btn = document.getElementById('backup-btn');
       const btnLabel = document.getElementById('backup-btn-label');
+      const livePanel = document.getElementById('live-progress-panel');
 
-      text.textContent = data.status;
       if (isRunning) {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        dot.className = 'h-2 w-2 rounded-full bg-amber-400 animate-ping';
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-olive text-white';
+        dot.className = 'h-2 w-2 rounded-full bg-sage animate-ping';
+        text.textContent = 'Running';
         btn.disabled = true;
-        btnLabel.textContent = data.active_operation === 'RESTORE' ? 'Restore Running...' : 'Backup Running...';
+        btnLabel.textContent = data.active_operation === 'RESTORE' ? 'Restoring...' : 'Backing up...';
         document.querySelectorAll('.restore-action-btn').forEach(b => b.disabled = true);
 
-        const opText = data.active_operation === 'RESTORE'
-          ? `RESTORE · ${data.active_restore_type || 'JOB'}`
-          : 'BACKUP';
-        opBadge.textContent = opText;
+        opBadge.textContent = data.active_operation === 'RESTORE'
+          ? `Restore · ${data.active_restore_type || ''}`
+          : 'Backup';
         opBadge.classList.remove('hidden');
+        livePanel.classList.remove('hidden');
         document.getElementById('progress-label').textContent =
-          data.active_operation === 'RESTORE' ? 'Progres Restore' : 'Progres Backup';
+          data.active_operation === 'RESTORE' ? 'Restoring files...' : 'Backing up files...';
       } else {
-        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-        dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sage text-forest';
+        dot.className = 'h-2 w-2 rounded-full bg-olive';
+        text.textContent = 'Ready';
         btn.disabled = false;
         btnLabel.textContent = 'Backup Now';
         document.querySelectorAll('.restore-action-btn').forEach(b => b.disabled = false);
         opBadge.classList.add('hidden');
-        document.getElementById('progress-label').textContent = 'Progres Operasi';
+        livePanel.classList.add('hidden');
       }
 
       const pct = Math.max(0, Math.min(100, Number(data.progress_percent || 0)));
       document.getElementById('progress-percent').textContent = `${pct.toFixed(1)}%`;
       document.getElementById('progress-bar').style.width = `${pct}%`;
-
-      document.getElementById('metric-files').textContent =
-        `${(data.files_done || 0).toLocaleString('id-ID')} / ${(data.total_files || 0).toLocaleString('id-ID')}`;
-      document.getElementById('metric-bytes').textContent =
-        `${formatBytes(data.bytes_done)} / ${formatBytes(data.total_bytes)}`;
-      document.getElementById('metric-elapsed').textContent =
-        formatDuration(data.seconds_elapsed || 0);
+      document.getElementById('metric-files').textContent = `${data.files_done || 0} / ${data.total_files || 0}`;
+      document.getElementById('metric-bytes').textContent = `${formatBytes(data.bytes_done)} / ${formatBytes(data.total_bytes)}`;
+      document.getElementById('metric-elapsed').textContent = formatDuration(data.seconds_elapsed || 0);
       document.getElementById('metric-eta').textContent =
-        data.seconds_remaining !== null && data.seconds_remaining !== undefined
-          ? formatDuration(data.seconds_remaining)
-          : '—';
+        data.seconds_remaining !== null && data.seconds_remaining !== undefined ? formatDuration(data.seconds_remaining) : '—';
 
-      document.getElementById('last-started-text').textContent = data.started_at
-        ? `Dimulai: ${formatDateTime(data.started_at)}`
-        : 'Belum ada sesi berjalan';
-
-      // Automation / VSS / Runtime Strip
-      const stripSched = document.getElementById('strip-schedule');
-      if (stripSched) {
-        stripSched.textContent = data.schedule_summary || 'Nonaktif';
-        document.getElementById('strip-next-run').textContent = data.next_scheduled_run
-          ? formatDateTime(data.next_scheduled_run)
-          : '—';
-        const vssEl = document.getElementById('strip-vss');
-        vssEl.textContent = data.use_vss ? 'Aktif (--use-fs-snapshot)' : 'Nonaktif';
-        vssEl.className = data.use_vss ? 'font-mono text-emerald-300' : 'font-mono text-slate-400';
-        const rtEl = document.getElementById('strip-runtime');
-        rtEl.textContent = data.running_as_service ? 'OS Service' : 'Interactive';
-        rtEl.className = data.running_as_service ? 'font-mono text-cyan-300' : 'font-mono text-slate-200';
-      }
-
-      const currentFileBox = document.getElementById('current-file-box');
-      if (isRunning && data.current_file) {
-        document.getElementById('current-file-prefix').textContent = 'Sedang memproses:';
-        document.getElementById('current-file-path').textContent = data.current_file;
-        currentFileBox.title = data.current_file;
-        currentFileBox.classList.remove('hidden');
-      } else if (isRunning && data.active_operation === 'RESTORE' && data.active_target_path) {
-        document.getElementById('current-file-prefix').textContent = `Restore snapshot ${data.active_snapshot_id || ''} ->`;
-        document.getElementById('current-file-path').textContent = data.active_target_path;
-        currentFileBox.classList.remove('hidden');
+      document.getElementById('strip-schedule').textContent = data.schedule_summary || 'Manual';
+      const nextWrap = document.getElementById('strip-next-wrap');
+      if (data.next_scheduled_run) {
+        document.getElementById('strip-next-run').textContent = formatDateTime(data.next_scheduled_run);
+        nextWrap.classList.remove('hidden');
       } else {
-        currentFileBox.classList.add('hidden');
+        nextWrap.classList.add('hidden');
+      }
+      document.getElementById('strip-vss').textContent = data.use_vss ? 'VSS On' : 'VSS Off';
+      document.getElementById('strip-runtime').textContent = data.running_as_service ? 'Background Service' : 'Interactive';
+
+      const curBox = document.getElementById('current-file-box');
+      if (isRunning && (data.current_file || data.active_target_path)) {
+        document.getElementById('current-file-prefix').textContent = data.active_operation === 'RESTORE' ? 'Target:' : 'File:';
+        document.getElementById('current-file-path').textContent = data.current_file || data.active_target_path;
+        curBox.classList.remove('hidden');
+      } else {
+        curBox.classList.add('hidden');
       }
 
-      const errorBox = document.getElementById('last-error-box');
+      const errBox = document.getElementById('last-error-box');
       if (!isRunning && data.last_error) {
         document.getElementById('last-error-text').textContent = data.last_error;
-        errorBox.classList.remove('hidden');
+        errBox.classList.remove('hidden');
       } else {
-        errorBox.classList.add('hidden');
+        errBox.classList.add('hidden');
       }
 
-      // Auto refresh histories on RUNNING -> IDLE
       if (previousAgentStatus === 'RUNNING' && data.status === 'IDLE') {
         fetchHistory();
         fetchRestoreHistory();
         if (restoreTabInitialized) loadSnapshots();
-
-        if (data.last_status === 'SUCCESS') {
-          showToast('Backup selesai dengan status SUCCESS.', 'success');
-        } else if (data.last_status === 'FAILED') {
-          showToast('Backup selesai dengan status FAILED. Periksa log error.', 'error');
-        } else if (data.last_status === 'RESTORE_SUCCESS') {
-          showToast('Restore selesai dengan status SUCCESS.', 'success');
-        } else if (data.last_status === 'RESTORE_FAILED') {
-          showToast('Restore selesai dengan status FAILED. Periksa log error.', 'error');
-        }
+        if (data.last_status === 'SUCCESS') showToast('Backup completed successfully.', 'success');
+        else if (data.last_status === 'FAILED') showToast('Backup failed. Check details below.', 'error');
+        else if (data.last_status === 'RESTORE_SUCCESS') showToast('Restore completed successfully.', 'success');
+        else if (data.last_status === 'RESTORE_FAILED') showToast('Restore failed. Check details below.', 'error');
       }
       previousAgentStatus = data.status;
     }
 
-    // ------------------------------------------------------------------------
-    // Backup History
-    // ------------------------------------------------------------------------
     function renderHistory(jobs) {
       historyCache = jobs;
       const tbody = document.getElementById('history-tbody');
+      const okCount = jobs.filter(j => j.status === 'SUCCESS').length;
+      const failCount = jobs.length - okCount;
+      const totalAdded = jobs.reduce((a, j) => a + (Number(j.data_added_bytes) || 0), 0);
 
-      const total = jobs.length;
-      const successCount = jobs.filter(j => j.status === 'SUCCESS').length;
-      const failedCount = jobs.filter(j => j.status !== 'SUCCESS').length;
-      const totalAdded = jobs.reduce((acc, j) => acc + (Number(j.data_added_bytes) || 0), 0);
-
-      document.getElementById('kpi-total').textContent = total.toLocaleString('id-ID');
-      document.getElementById('kpi-ratio').innerHTML =
-        `<span class="text-emerald-400">${successCount}</span> <span class="text-slate-600 text-lg">/</span> <span class="text-rose-400">${failedCount}</span>`;
+      document.getElementById('kpi-total').textContent = jobs.length;
+      document.getElementById('kpi-ratio').textContent = `${okCount} ok · ${failCount} failed`;
       document.getElementById('kpi-data').textContent = formatBytes(totalAdded);
-      document.getElementById('kpi-last-run').textContent =
-        jobs.length > 0 ? formatDateTime(jobs[0].start_time) : 'Belum pernah';
+      document.getElementById('kpi-last-run').textContent = jobs.length ? formatDateTime(jobs[0].start_time) : 'Never';
 
-      if (jobs.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="8" class="px-6 py-10 text-center text-slate-500">
-              Belum ada riwayat backup. Klik tombol <strong class="text-slate-300">Backup Now</strong> untuk memulai.
-            </td>
-          </tr>`;
+      if (!jobs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-forest/55">No backups yet. Click <strong>Backup Now</strong> to start.</td></tr>';
         return;
       }
 
       tbody.innerHTML = jobs.map((job, idx) => {
-        const isSuccess = job.status === 'SUCCESS';
-        const statusBadge = isSuccess
-          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SUCCESS</span>`
-          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">FAILED</span>`;
-
-        const triggerBadge = job.trigger_source === 'SCHEDULED'
-          ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">AUTO</span>`
-          : '';
-        const vssBadge = job.used_vss
-          ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">VSS</span>`
-          : '';
-
-        const detailCell = job.error_message
-          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-medium ${isSuccess ? 'text-amber-400 hover:text-amber-300' : 'text-rose-400 hover:text-rose-300'} underline underline-offset-2 text-left">${isSuccess ? 'Lihat Catatan' : 'Lihat Error Log'}</button>`
-          : `<span class="text-xs text-slate-500">OK</span>`;
+        const ok = job.status === 'SUCCESS';
+        const statusPill = ok
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">Success</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>';
+        const autoPill = job.trigger_source === 'SCHEDULED'
+          ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mint/30 text-forest">Auto</span>' : '';
+        const vssPill = job.used_vss
+          ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-forest text-sage">VSS</span>' : '';
+        const detail = job.error_message
+          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-semibold ${ok ? 'text-olive' : 'text-red-600'} hover:underline">${ok ? 'Note' : 'View Error'}</button>`
+          : '<span class="text-xs text-forest/40">—</span>';
 
         return `
-          <tr class="hover:bg-slate-800/40 transition-colors">
-            <td class="px-4 py-3 font-mono text-slate-400">#${job.id}</td>
-            <td class="px-4 py-3 text-slate-200 whitespace-nowrap">${escapeHtml(formatDateTime(job.start_time))}</td>
-            <td class="px-4 py-3 whitespace-nowrap">${statusBadge}${triggerBadge}${vssBadge}</td>
-            <td class="px-4 py-3 text-right font-mono text-slate-200">${Number(job.files_new || 0).toLocaleString('id-ID')}</td>
-            <td class="px-4 py-3 text-right font-mono text-slate-200">${Number(job.files_changed || 0).toLocaleString('id-ID')}</td>
-            <td class="px-4 py-3 text-right font-mono text-cyan-300 whitespace-nowrap">${formatBytes(job.data_added_bytes)}</td>
-            <td class="px-4 py-3 text-right font-mono text-slate-300 whitespace-nowrap">${formatDuration(job.duration_secs)}</td>
-            <td class="px-4 py-3">${detailCell}</td>
+          <tr class="hover:bg-canvas transition-colors">
+            <td class="px-4 py-3 text-forest font-medium whitespace-nowrap">${escapeHtml(formatDateTime(job.start_time))}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${statusPill}${autoPill}${vssPill}</td>
+            <td class="px-4 py-3 text-right font-mono text-forest/80">${job.files_new || 0} / ${job.files_changed || 0}</td>
+            <td class="px-4 py-3 text-right font-mono text-olive font-semibold whitespace-nowrap">${formatBytes(job.data_added_bytes)}</td>
+            <td class="px-4 py-3 text-right font-mono text-forest/70 whitespace-nowrap">${formatDuration(job.duration_secs)}</td>
+            <td class="px-4 py-3">${detail}</td>
           </tr>`;
       }).join('');
     }
 
-    // ------------------------------------------------------------------------
-    // Restore History
-    // ------------------------------------------------------------------------
     function renderRestoreHistory(jobs) {
       restoreHistoryCache = jobs;
       const tbody = document.getElementById('restore-history-tbody');
-
-      if (!jobs || jobs.length === 0) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="9" class="px-6 py-8 text-center text-slate-500">
-              Belum ada riwayat restore tercatat.
-            </td>
-          </tr>`;
+      if (!jobs || !jobs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-8 text-center text-forest/55">No restore runs yet.</td></tr>';
         return;
       }
-
       tbody.innerHTML = jobs.map((job, idx) => {
-        const isSuccess = job.status === 'SUCCESS';
-        const statusBadge = isSuccess
-          ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SUCCESS</span>`
-          : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">FAILED</span>`;
-
-        const modeColors = {
-          FILE_FOLDER: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-          VOLUME: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-          BMR: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-        };
-        const modeClass = modeColors[job.restore_type] || 'bg-slate-800 text-slate-300 border-slate-700';
-        const dryBadge = job.dry_run
-          ? `<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300">DRY-RUN</span>`
-          : '';
-
-        const detailCell = job.error_message
-          ? `<button onclick="openErrorModal('restore', ${idx})" class="text-xs font-medium text-rose-400 hover:text-rose-300 underline">Lihat Log</button>`
-          : `<span class="text-xs text-slate-500">OK</span>`;
-
+        const ok = job.status === 'SUCCESS';
+        const statusPill = ok
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">Success</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>';
+        const dryPill = job.dry_run ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-semibold">Dry-Run</span>' : '';
+        const detail = job.error_message
+          ? `<button onclick="openErrorModal('restore', ${idx})" class="text-xs font-semibold text-red-600 hover:underline">View Log</button>`
+          : '<span class="text-xs text-forest/40">—</span>';
         return `
-          <tr class="hover:bg-slate-800/40 transition-colors">
-            <td class="px-4 py-3 font-mono text-slate-400">#${job.id}</td>
-            <td class="px-4 py-3 text-slate-200 whitespace-nowrap">${escapeHtml(formatDateTime(job.start_time))}</td>
-            <td class="px-4 py-3 whitespace-nowrap">
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-mono border ${modeClass}">${escapeHtml(job.restore_type)}</span>${dryBadge}
-            </td>
-            <td class="px-4 py-3 font-mono text-xs text-slate-300">${escapeHtml(job.snapshot_id)}</td>
-            <td class="px-4 py-3 font-mono text-xs text-slate-300 max-w-[180px] truncate" title="${escapeHtml(job.target_path)}">${escapeHtml(job.target_path)}</td>
-            <td class="px-4 py-3 whitespace-nowrap">${statusBadge}</td>
-            <td class="px-4 py-3 text-right font-mono text-xs text-cyan-300 whitespace-nowrap">${Number(job.files_restored || 0).toLocaleString('id-ID')} file · ${formatBytes(job.bytes_restored)}</td>
-            <td class="px-4 py-3 text-right font-mono text-slate-300 whitespace-nowrap">${formatDuration(job.duration_secs)}</td>
-            <td class="px-4 py-3">${detailCell}</td>
+          <tr class="hover:bg-canvas transition-colors">
+            <td class="px-4 py-3 text-forest whitespace-nowrap">${escapeHtml(formatDateTime(job.start_time))}</td>
+            <td class="px-4 py-3 font-mono text-xs text-forest whitespace-nowrap">${escapeHtml(job.restore_type)}${dryPill}</td>
+            <td class="px-4 py-3 font-mono text-xs text-forest/80 max-w-[180px] truncate" title="${escapeHtml(job.target_path)}">${escapeHtml(job.target_path)}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${statusPill}</td>
+            <td class="px-4 py-3 text-right font-mono text-xs text-olive font-semibold whitespace-nowrap">${job.files_restored || 0} files · ${formatBytes(job.bytes_restored)}</td>
+            <td class="px-4 py-3">${detail}</td>
           </tr>`;
       }).join('');
     }
@@ -1392,19 +1014,13 @@
     function openErrorModal(kind, index) {
       const job = kind === 'restore' ? restoreHistoryCache[index] : historyCache[index];
       if (!job) return;
-      const prefix = kind === 'restore' ? `Restore (${job.restore_type})` : 'Backup';
-      document.getElementById('modal-title').textContent = `Error Log — ${prefix} #${job.id} (${formatDateTime(job.start_time)})`;
-      document.getElementById('modal-body').textContent = job.error_message || 'Tidak ada detail error.';
+      document.getElementById('modal-title').textContent = `${kind === 'restore' ? 'Restore' : 'Backup'} Log — ${formatDateTime(job.start_time)}`;
+      document.getElementById('modal-body').textContent = job.error_message || 'No details.';
       document.getElementById('error-modal').classList.remove('hidden');
     }
+    function closeErrorModal() { document.getElementById('error-modal').classList.add('hidden'); }
 
-    function closeErrorModal() {
-      document.getElementById('error-modal').classList.add('hidden');
-    }
-
-    // ------------------------------------------------------------------------
-    // Snapshot & Tree Browser
-    // ------------------------------------------------------------------------
+    // Snapshots & File Browser
     async function loadSnapshots() {
       const select = document.getElementById('snapshot-select');
       const meta = document.getElementById('snapshot-meta');
@@ -1413,41 +1029,29 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         snapshotsCache = Array.isArray(data) ? data : [];
-
-        if (snapshotsCache.length === 0) {
-          select.innerHTML = '<option value="">Belum ada snapshot di repositori</option>';
-          meta.textContent = 'Jalankan Backup terlebih dahulu.';
+        if (!snapshotsCache.length) {
+          select.innerHTML = '<option value="">No recovery points yet</option>';
+          meta.textContent = 'Run a backup first';
           return;
         }
-
-        const prevVal = select.value;
-        select.innerHTML = snapshotsCache.map(s => {
-          const pathsText = (s.paths || []).join(', ');
-          const tagsText = s.tags && s.tags.length ? ` [${s.tags.join(',')}]` : '';
-          return `<option value="${escapeHtml(s.short_id)}">${escapeHtml(s.short_id)} · ${escapeHtml(formatDateTime(s.time))} · ${escapeHtml(s.hostname)} · ${escapeHtml(pathsText)}${escapeHtml(tagsText)}</option>`;
-        }).join('');
-
-        if (prevVal && snapshotsCache.some(s => s.short_id === prevVal)) {
-          select.value = prevVal;
-        }
+        const prev = select.value;
+        select.innerHTML = snapshotsCache.map(s =>
+          `<option value="${escapeHtml(s.short_id)}">${escapeHtml(formatDateTime(s.time))} · ${escapeHtml(s.short_id)} · ${escapeHtml((s.paths || []).join(', '))}</option>`
+        ).join('');
+        if (prev && snapshotsCache.some(s => s.short_id === prev)) select.value = prev;
         onSnapshotChanged();
       } catch (err) {
-        select.innerHTML = '<option value="latest">latest (gagal memuat daftar snapshot)</option>';
-        meta.textContent = `Error: ${err.message}`;
+        select.innerHTML = '<option value="latest">latest</option>';
+        meta.textContent = err.message;
       }
     }
 
     function onSnapshotChanged() {
       const id = document.getElementById('snapshot-select').value;
       const snap = snapshotsCache.find(s => s.short_id === id);
-      const meta = document.getElementById('snapshot-meta');
-      if (snap) {
-        const files = snap.total_files !== null && snap.total_files !== undefined ? `${snap.total_files} file` : '—';
-        const size = snap.total_bytes !== null && snap.total_bytes !== undefined ? formatBytes(snap.total_bytes) : '—';
-        meta.textContent = `Host: ${snap.hostname} | ${files} | ${size}`;
-      } else {
-        meta.textContent = 'Snapshot: latest';
-      }
+      document.getElementById('snapshot-meta').textContent = snap
+        ? `${snapshotsCache.length} points · ${snap.total_files ?? '—'} files · ${formatBytes(snap.total_bytes)}`
+        : '—';
       clearSelectedPaths();
       document.getElementById('file-search-input').value = '';
       if (id) browseSnapshot('/');
@@ -1456,83 +1060,64 @@
     async function browseSnapshot(dir) {
       const snapId = document.getElementById('snapshot-select').value;
       if (!snapId) return;
-
       const q = document.getElementById('file-search-input').value.trim();
       const tbody = document.getElementById('browse-tbody');
-      tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Memuat isi snapshot...</td></tr>';
-
+      tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-forest/50">Loading files...</td></tr>';
       try {
         const params = new URLSearchParams();
         if (dir) params.set('dir', dir);
         if (q) params.set('q', q);
-        const res = await fetch(`/api/snapshots/${encodeURIComponent(snapId)}/files?${params.toString()}`, { cache: 'no-store' });
+        const res = await fetch(`/api/snapshots/${encodeURIComponent(snapId)}/files?${params}`, { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
         currentBrowseDir = data.current_dir || '/';
         currentParentDir = data.parent_dir || null;
-        document.getElementById('browse-current-dir').textContent = q ? `Pencarian: "${q}"` : currentBrowseDir;
+        document.getElementById('browse-current-dir').textContent = q ? `Search: "${q}"` : currentBrowseDir;
         document.getElementById('btn-browse-up').disabled = !currentParentDir && !q;
-        document.getElementById('browse-count').textContent =
-          data.truncated ? `${data.entries.length} dari ${data.total_entries} item (dibatasi)` : `${data.total_entries} item`;
+        document.getElementById('browse-count').textContent = `${data.total_entries} items`;
 
-        // Update Volume Restore source dropdown from detected snapshot roots
         if (Array.isArray(data.detected_volumes)) {
           const volSelect = document.getElementById('vol-source-select');
-          const prev = volSelect.value;
-          const opts = ['<option value="/">/ (Seluruh Snapshot)</option>'];
-          data.detected_volumes.forEach(v => {
-            opts.push(`<option value="${escapeHtml(v)}">${escapeHtml(v)} (Root Volume)</option>`);
-          });
+          const opts = ['<option value="/">/ (Entire Snapshot)</option>'];
+          data.detected_volumes.forEach(v => opts.push(`<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`));
           volSelect.innerHTML = opts.join('');
-          if ([...volSelect.options].some(o => o.value === prev)) volSelect.value = prev;
         }
 
-        if (!data.entries || data.entries.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-500">Direktori kosong atau tidak ditemukan hasil pencarian.</td></tr>';
+        if (!data.entries.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="px-4 py-6 text-center text-forest/50">Empty folder or no matches.</td></tr>';
           return;
         }
 
         tbody.innerHTML = data.entries.map(node => {
           const isDir = node.node_type === 'dir';
+          const enc = encodeURIComponent(node.path);
           const checked = selectedPaths.has(node.path) ? 'checked' : '';
-          const encodedPath = encodeURIComponent(node.path);
-          const nameDisplay = q ? node.path : node.name;
-          const nameHtml = isDir
-            ? `<button onclick="browseSnapshot(decodeURIComponent('${encodedPath}'))" class="text-indigo-300 hover:text-indigo-200 font-medium hover:underline text-left flex items-center gap-1.5"><span>📁</span><span>${escapeHtml(nameDisplay)}</span></button>`
-            : `<span class="text-slate-200 flex items-center gap-1.5"><span>📄</span><span>${escapeHtml(nameDisplay)}</span></span>`;
-
+          const label = q ? node.path : node.name;
+          const nameCell = isDir
+            ? `<button onclick="browseSnapshot(decodeURIComponent('${enc}'))" class="text-olive hover:text-forest font-semibold hover:underline text-left">📁 ${escapeHtml(label)}</button>`
+            : `<span class="text-forest">📄 ${escapeHtml(label)}</span>`;
           return `
-            <tr class="hover:bg-slate-800/40">
-              <td class="px-3 py-2">
-                <input type="checkbox" ${checked} onchange="toggleSelectPath(decodeURIComponent('${encodedPath}'), this.checked)" class="rounded border-slate-600 bg-slate-900 text-indigo-500" />
-              </td>
-              <td class="px-3 py-2 font-mono">${nameHtml}</td>
-              <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(node.node_type)}</td>
-              <td class="px-3 py-2 text-right font-mono text-slate-300">${isDir ? '—' : formatBytes(node.size)}</td>
-              <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${escapeHtml(formatDateTime(node.mtime))}</td>
+            <tr class="hover:bg-canvas">
+              <td class="px-3 py-2"><input type="checkbox" ${checked} onchange="toggleSelectPath(decodeURIComponent('${enc}'), this.checked)" class="accent-olive rounded" /></td>
+              <td class="px-3 py-2 font-mono">${nameCell}</td>
+              <td class="px-3 py-2 text-right font-mono text-forest/70">${isDir ? '—' : formatBytes(node.size)}</td>
+              <td class="px-3 py-2 text-forest/65 whitespace-nowrap">${escapeHtml(formatDateTime(node.mtime))}</td>
             </tr>`;
         }).join('');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-rose-400">Gagal membaca isi snapshot: ${escapeHtml(err.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-6 text-center text-red-600">${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
     function browseParentDir() {
-      const searchInput = document.getElementById('file-search-input');
-      if (searchInput.value.trim()) {
-        searchInput.value = '';
-        browseSnapshot(currentBrowseDir);
-        return;
-      }
-      if (currentParentDir) {
-        browseSnapshot(currentParentDir);
-      }
+      const inp = document.getElementById('file-search-input');
+      if (inp.value.trim()) { inp.value = ''; browseSnapshot(currentBrowseDir); return; }
+      if (currentParentDir) browseSnapshot(currentParentDir);
     }
 
     function toggleSelectPath(path, checked) {
-      if (checked) selectedPaths.add(path);
-      else selectedPaths.delete(path);
+      if (checked) selectedPaths.add(path); else selectedPaths.delete(path);
       renderSelectedPaths();
     }
 
@@ -1543,260 +1128,140 @@
     }
 
     function renderSelectedPaths() {
-      const container = document.getElementById('selected-paths-list');
+      const wrap = document.getElementById('selected-paths-wrap');
+      const box = document.getElementById('selected-paths-list');
       document.getElementById('selected-paths-count').textContent = selectedPaths.size;
-      if (selectedPaths.size === 0) {
-        container.innerHTML = '<span class="text-slate-500">Belum ada item spesifik dipilih (akan me-restore seluruh snapshot).</span>';
-        return;
-      }
-      container.innerHTML = [...selectedPaths].map(p => {
+      if (!selectedPaths.size) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      box.innerHTML = [...selectedPaths].map(p => {
         const enc = encodeURIComponent(p);
-        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 font-mono">
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sage text-forest text-xs font-mono">
           <span>${escapeHtml(p)}</span>
-          <button onclick="removeSelectedPath(decodeURIComponent('${enc}'))" class="text-indigo-300 hover:text-white">✕</button>
+          <button onclick="selectedPaths.delete(decodeURIComponent('${enc}')); renderSelectedPaths(); browseSnapshot(currentBrowseDir);" class="text-olive hover:text-forest font-bold">✕</button>
         </span>`;
       }).join('');
     }
 
-    function removeSelectedPath(path) {
-      selectedPaths.delete(path);
-      renderSelectedPaths();
-      browseSnapshot(currentBrowseDir);
-    }
-
-    // ------------------------------------------------------------------------
-    // Host Volumes & Volume Restore
-    // ------------------------------------------------------------------------
+    // Host Volumes
     async function loadHostVolumes() {
       const grid = document.getElementById('host-volumes-grid');
       try {
         const res = await fetch('/api/system/volumes', { cache: 'no-store' });
         const vols = await res.json();
-        if (!res.ok) throw new Error(vols.error || `HTTP ${res.status}`);
-
-        if (!Array.isArray(vols) || vols.length === 0) {
-          grid.innerHTML = '<div class="text-xs text-slate-500">Tidak ada volume terdeteksi. Ketik target path secara manual.</div>';
+        if (!Array.isArray(vols) || !vols.length) {
+          grid.innerHTML = '<div class="text-xs text-forest/55">Type target path below.</div>';
           return;
         }
-
         grid.innerHTML = vols.map(v => {
-          const used = Math.max(0, (v.total_bytes || 0) - (v.free_bytes || 0));
-          const pct = v.total_bytes > 0 ? Math.round((used / v.total_bytes) * 100) : 0;
-          const sysBadge = v.is_system_drive
-            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">OS SYSTEM</span>'
-            : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">TARGET OK</span>';
-          const encMount = encodeURIComponent(v.mount_point);
-          const clickAttr = v.is_system_drive
-            ? 'title="Drive OS aktif diproteksi untuk Volume Restore langsung"'
-            : `onclick="document.getElementById('vol-target-path').value = decodeURIComponent('${encMount}')"`;
-
+          const enc = encodeURIComponent(v.mount_point);
+          const clickAttr = v.is_system_drive ? '' : `onclick="document.getElementById('vol-target-path').value=decodeURIComponent('${enc}')"`;
           return `
-            <div ${clickAttr} class="rounded-xl bg-slate-950/70 border ${v.is_system_drive ? 'border-rose-900/50 opacity-75' : 'border-slate-800 hover:border-cyan-500/60 cursor-pointer'} p-3.5 space-y-2 transition">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono font-semibold text-sm text-white">${escapeHtml(v.mount_point)} <span class="text-xs font-normal text-slate-400">${escapeHtml(v.label)}</span></span>
-                ${sysBadge}
+            <div ${clickAttr} class="rounded-xl p-3 border ${v.is_system_drive ? 'bg-canvas border-sage opacity-70' : 'bg-white border-mint/70 hover:bg-sage/40 cursor-pointer'} transition">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-sm text-forest">${escapeHtml(v.mount_point)}</span>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${v.is_system_drive ? 'bg-red-100 text-red-700' : 'bg-sage text-forest'}">${v.is_system_drive ? 'OS Protected' : 'Available'}</span>
               </div>
-              <div class="text-[11px] text-slate-400 font-mono">FS: ${escapeHtml(v.filesystem)} · Kosong: ${formatBytes(v.free_bytes)} / ${formatBytes(v.total_bytes)}</div>
-              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-cyan-500" style="width:${pct}%"></div>
-              </div>
+              <div class="text-[11px] text-forest/65 font-mono mt-1">${formatBytes(v.free_bytes)} free / ${formatBytes(v.total_bytes)}</div>
             </div>`;
         }).join('');
-      } catch (err) {
-        grid.innerHTML = `<div class="text-xs text-rose-400">Gagal membaca volume host: ${escapeHtml(err.message)}</div>`;
-      }
+      } catch { grid.innerHTML = ''; }
     }
 
     function toggleVolumeDangerBox() {
-      const mirror = document.getElementById('vol-mirror-delete').checked;
-      const dryRun = document.getElementById('vol-dry-run').checked;
-      const box = document.getElementById('vol-confirm-box');
-      if (mirror && !dryRun) box.classList.remove('hidden');
-      else box.classList.add('hidden');
+      const show = document.getElementById('vol-mirror-delete').checked && !document.getElementById('vol-dry-run').checked;
+      document.getElementById('vol-confirm-box').classList.toggle('hidden', !show);
     }
 
-    // ------------------------------------------------------------------------
-    // BMR Profile & Recovery Kit
-    // ------------------------------------------------------------------------
+    // BMR
     async function loadBmrProfile() {
       try {
         const res = await fetch('/api/bmr/profile', { cache: 'no-store' });
         const p = await res.json();
-        if (!res.ok) throw new Error(p.error || `HTTP ${res.status}`);
-
+        if (!res.ok) return;
         document.getElementById('bmr-hostname').textContent = p.hostname || '—';
-        document.getElementById('bmr-os').textContent = p.os_version || p.os_family || '—';
         document.getElementById('bmr-firmware').textContent = p.firmware_mode || 'Unknown';
-        document.getElementById('bmr-file-status').textContent = p.profile_file_exists ? 'bmr_profile.json tersedia' : 'Belum di-capture';
-
-        // Sync defaults in kit generator
-        if (p.os_family === 'linux') {
-          document.getElementById('bmr-kit-os').value = 'linux';
-          onBmrKitOsChange();
-        }
-        if (p.firmware_mode === 'UEFI' || p.firmware_mode === 'BIOS') {
-          document.getElementById('bmr-kit-firmware').value = p.firmware_mode;
-        }
-
-        const disksTbody = document.getElementById('bmr-disks-tbody');
-        if (!p.disks || p.disks.length === 0) {
-          disksTbody.innerHTML = '<tr><td colspan="4" class="px-3 py-4 text-center text-slate-500">Tidak ada info disk (mungkin perlu izin admin/root).</td></tr>';
-        } else {
-          disksTbody.innerHTML = p.disks.map(d => `
-            <tr>
-              <td class="px-3 py-2 font-mono text-slate-200">${escapeHtml(d.id)}</td>
-              <td class="px-3 py-2 text-slate-300">${escapeHtml(d.model)}</td>
-              <td class="px-3 py-2 font-mono text-amber-300">${escapeHtml(d.partition_style)}</td>
-              <td class="px-3 py-2 text-right font-mono text-slate-300">${formatBytes(d.size_bytes)}</td>
-            </tr>`).join('');
-        }
-
-        const partsTbody = document.getElementById('bmr-parts-tbody');
-        if (!p.partitions || p.partitions.length === 0) {
-          partsTbody.innerHTML = '<tr><td colspan="4" class="px-3 py-4 text-center text-slate-500">Tidak ada info partisi.</td></tr>';
-        } else {
-          partsTbody.innerHTML = p.partitions.map(pt => `
-            <tr>
-              <td class="px-3 py-2 font-mono text-slate-300">${escapeHtml(pt.disk)} · ${escapeHtml(pt.partition_id)}</td>
-              <td class="px-3 py-2 font-mono text-slate-200">${escapeHtml(pt.mount_or_drive || pt.label || '—')} ${pt.is_boot_or_efi ? '<span class="ml-1 text-[10px] px-1 rounded bg-amber-500/20 text-amber-300">BOOT/EFI</span>' : ''}</td>
-              <td class="px-3 py-2 font-mono text-slate-400">${escapeHtml(pt.filesystem || '—')}</td>
-              <td class="px-3 py-2 text-right font-mono text-slate-300">${formatBytes(pt.size_bytes)}</td>
-            </tr>`).join('');
-        }
-      } catch (err) {
-        console.error('Gagal memuat BMR profile:', err);
-      }
+        document.getElementById('bmr-disk-count').textContent = `${(p.disks || []).length} / ${(p.partitions || []).length}`;
+        document.getElementById('bmr-file-status').textContent = p.profile_file_exists ? 'Saved' : 'Not yet';
+        if (p.os_family === 'linux') { document.getElementById('bmr-kit-os').value = 'linux'; onBmrKitOsChange(); }
+        if (p.firmware_mode === 'UEFI' || p.firmware_mode === 'BIOS') document.getElementById('bmr-kit-firmware').value = p.firmware_mode;
+      } catch {}
     }
 
     async function captureBmrProfile() {
       const btn = document.getElementById('btn-bmr-capture');
-      btn.disabled = true;
-      btn.textContent = 'Capturing...';
+      btn.disabled = true; btn.textContent = 'Saving...';
       try {
         const res = await fetch('/api/bmr/capture', { method: 'POST' });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showToast(data.error || `Gagal capture BMR profile (HTTP ${res.status}).`, 'error');
-        } else {
-          showToast(data.snapshot_message || 'BMR profile berhasil disimpan.', data.backed_up_to_repo ? 'success' : 'warning');
-          await loadBmrProfile();
-          await loadSnapshots();
-        }
-      } catch (err) {
-        showToast('Gagal menghubungi agent untuk capture BMR profile.', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Capture & Backup BMR Profile';
-      }
+        showToast(res.ok ? (data.snapshot_message || 'System profile saved.') : (data.error || 'Failed to save profile.'), res.ok ? 'success' : 'error');
+        if (res.ok) { await loadBmrProfile(); await loadSnapshots(); }
+      } finally { btn.disabled = false; btn.textContent = 'Save System Profile'; }
     }
 
     function onBmrKitOsChange() {
-      const os = document.getElementById('bmr-kit-os').value;
-      if (os === 'linux') {
-        document.getElementById('bmr-kit-disk').value = '/dev/sda';
-        document.getElementById('bmr-kit-mount').value = '/mnt/target';
-      } else {
-        document.getElementById('bmr-kit-disk').value = '0';
-        document.getElementById('bmr-kit-mount').value = 'W:\\';
-      }
+      const isLinux = document.getElementById('bmr-kit-os').value === 'linux';
+      document.getElementById('bmr-kit-disk').value = isLinux ? '/dev/sda' : '0';
+      document.getElementById('bmr-kit-mount').value = isLinux ? '/mnt/target' : 'W:\\';
     }
 
     async function generateBmrKit() {
-      const snapshotId = document.getElementById('snapshot-select').value || 'latest';
-      const payload = {
-        snapshot_id: snapshotId,
-        target_os: document.getElementById('bmr-kit-os').value,
-        firmware_mode: document.getElementById('bmr-kit-firmware').value,
-        target_disk_hint: document.getElementById('bmr-kit-disk').value.trim(),
-        target_mount: document.getElementById('bmr-kit-mount').value.trim(),
-        source_subpath: document.getElementById('bmr-kit-subpath').value.trim() || null,
-      };
-
-      try {
-        const res = await fetch('/api/bmr/recovery-kit', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showToast(data.error || 'Gagal membuat BMR Recovery Kit.', 'error');
-          return;
-        }
-        lastGeneratedKit = data;
-        document.getElementById('bmr-kit-filename').textContent = data.filename;
-        document.getElementById('bmr-kit-script').textContent = data.script_content;
-        document.getElementById('bmr-kit-checklist').innerHTML = (data.checklist || [])
-          .map(step => `<li>${escapeHtml(step)}</li>`)
-          .join('');
-        document.getElementById('bmr-kit-output').classList.remove('hidden');
-        document.getElementById('btn-download-kit').classList.remove('hidden');
-        document.getElementById('btn-copy-kit').classList.remove('hidden');
-        showToast(`BMR Recovery Script (${data.filename}) berhasil dibuat.`, 'success');
-      } catch (err) {
-        showToast('Gagal menghubungi agent saat generate BMR Kit.', 'error');
-      }
+      const res = await fetch('/api/bmr/recovery-kit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          snapshot_id: document.getElementById('snapshot-select').value || 'latest',
+          target_os: document.getElementById('bmr-kit-os').value,
+          firmware_mode: document.getElementById('bmr-kit-firmware').value,
+          target_disk_hint: document.getElementById('bmr-kit-disk').value.trim(),
+          target_mount: document.getElementById('bmr-kit-mount').value.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'Failed to generate recovery kit.', 'error'); return; }
+      lastGeneratedKit = data;
+      document.getElementById('bmr-kit-script').textContent = data.script_content;
+      document.getElementById('bmr-kit-checklist').innerHTML = (data.checklist || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+      document.getElementById('bmr-kit-output').classList.remove('hidden');
+      document.getElementById('btn-download-kit').classList.remove('hidden');
+      document.getElementById('btn-copy-kit').classList.remove('hidden');
+      showToast(`Recovery script (${data.filename}) ready.`, 'success');
     }
 
     function downloadBmrKit() {
       if (!lastGeneratedKit) return;
-      const blob = new Blob([lastGeneratedKit.script_content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = lastGeneratedKit.filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const url = URL.createObjectURL(new Blob([lastGeneratedKit.script_content], { type: 'text/plain;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: lastGeneratedKit.filename });
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
     }
 
     async function copyBmrKit() {
       if (!lastGeneratedKit) return;
-      try {
-        await navigator.clipboard.writeText(lastGeneratedKit.script_content);
-        showToast('Script BMR berhasil disalin ke clipboard.', 'info');
-      } catch {
-        showToast('Gagal menyalin otomatis. Silakan salin manual dari kotak preview.', 'warning');
-      }
+      try { await navigator.clipboard.writeText(lastGeneratedKit.script_content); showToast('Copied to clipboard.', 'info'); } catch {}
     }
 
-    // ------------------------------------------------------------------------
-    // Trigger Restore Actions
-    // ------------------------------------------------------------------------
+    // Restore Triggers
     async function dispatchRestore(payload) {
       try {
         const res = await fetch('/api/restore/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
         });
         const data = await res.json().catch(() => ({}));
-        if (res.status === 409) {
-          showToast(data.message || 'Operasi lain sedang berjalan (409 Conflict).', 'warning');
-        } else if (res.ok) {
-          showToast(data.message || 'Restore dimulai di background.', 'info');
+        if (res.ok) {
+          showToast(data.message || 'Restore started.', 'info');
           window.scrollTo({ top: 0, behavior: 'smooth' });
           await fetchStatus();
         } else {
-          showToast(data.message || data.error || `Restore gagal dimulai (HTTP ${res.status}).`, 'error');
+          showToast(data.message || data.error || 'Cannot start restore.', res.status === 409 ? 'warning' : 'error');
         }
-      } catch (err) {
-        showToast('Tidak dapat menghubungi server agent.', 'error');
-      }
+      } catch { showToast('Cannot reach backup agent.', 'error'); }
     }
 
     function startFileRestore() {
-      const snapshotId = document.getElementById('snapshot-select').value || 'latest';
-      const targetPath = document.getElementById('file-target-path').value.trim();
-      if (!targetPath) {
-        showToast('Isi Folder Tujuan Restore (Target Path) terlebih dahulu.', 'warning');
-        return;
-      }
+      const target = document.getElementById('file-target-path').value.trim();
+      if (!target) { showToast('Please enter a restore destination folder.', 'warning'); return; }
       dispatchRestore({
         mode: 'FILE_FOLDER',
-        snapshot_id: snapshotId,
-        target_path: targetPath,
+        snapshot_id: document.getElementById('snapshot-select').value || 'latest',
+        target_path: target,
         include_paths: [...selectedPaths],
         overwrite: document.getElementById('file-overwrite').value,
         verify: document.getElementById('file-verify').checked,
@@ -1805,17 +1270,13 @@
     }
 
     function startVolumeRestore() {
-      const snapshotId = document.getElementById('snapshot-select').value || 'latest';
-      const targetPath = document.getElementById('vol-target-path').value.trim();
-      if (!targetPath) {
-        showToast('Isi Target Drive / Mountpoint terlebih dahulu.', 'warning');
-        return;
-      }
+      const target = document.getElementById('vol-target-path').value.trim();
+      if (!target) { showToast('Please enter a target drive or folder.', 'warning'); return; }
       dispatchRestore({
         mode: 'VOLUME',
-        snapshot_id: snapshotId,
+        snapshot_id: document.getElementById('snapshot-select').value || 'latest',
         source_volume: document.getElementById('vol-source-select').value || '/',
-        target_path: targetPath,
+        target_path: target,
         overwrite: document.getElementById('vol-overwrite').value,
         mirror_delete: document.getElementById('vol-mirror-delete').checked,
         verify: document.getElementById('vol-verify').checked,
@@ -1825,107 +1286,38 @@
     }
 
     function startBmrRestore() {
-      const snapshotId = document.getElementById('snapshot-select').value || 'latest';
-      const targetPath = document.getElementById('bmr-target-path').value.trim();
-      if (!targetPath) {
-        showToast('Isi Target Offline Disk / Mountpoint terlebih dahulu.', 'warning');
-        return;
-      }
+      const target = document.getElementById('bmr-target-path').value.trim();
+      if (!target) { showToast('Please enter an offline target disk or mountpoint.', 'warning'); return; }
       dispatchRestore({
         mode: 'BMR',
-        snapshot_id: snapshotId,
+        snapshot_id: document.getElementById('snapshot-select').value || 'latest',
         source_volume: document.getElementById('bmr-source-vol').value.trim() || '/',
-        target_path: targetPath,
-        overwrite: document.getElementById('bmr-overwrite').value,
-        mirror_delete: document.getElementById('bmr-mirror-delete').checked,
+        target_path: target,
+        overwrite: 'always',
         verify: document.getElementById('bmr-verify').checked,
         dry_run: document.getElementById('bmr-dry-run').checked,
         confirm_destructive: document.getElementById('bmr-confirm-destructive').checked,
       });
     }
 
-    // ------------------------------------------------------------------------
-    // Polling & Backup Trigger
-    // ------------------------------------------------------------------------
-    async function fetchStatus() {
-      if (isPollingStatus) return;
-      isPollingStatus = true;
-      try {
-        const res = await fetch('/api/status', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        setConnectionState(true);
-        renderStatus(data);
-      } catch (err) {
-        setConnectionState(false);
-      } finally {
-        isPollingStatus = false;
-      }
-    }
-
-    async function fetchHistory() {
-      try {
-        const res = await fetch('/api/history', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const jobs = await res.json();
-        if (Array.isArray(jobs)) renderHistory(jobs);
-      } catch (err) {
-        console.error('Gagal mengambil riwayat backup:', err);
-      }
-    }
-
-    async function fetchRestoreHistory() {
-      try {
-        const res = await fetch('/api/restore/history', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const jobs = await res.json();
-        if (Array.isArray(jobs)) renderRestoreHistory(jobs);
-      } catch (err) {
-        console.error('Gagal mengambil riwayat restore:', err);
-      }
-    }
-
-    async function triggerBackup() {
-      const btn = document.getElementById('backup-btn');
-      btn.disabled = true;
-      try {
-        const res = await fetch('/api/backup/now', { method: 'POST' });
-        const payload = await res.json().catch(() => ({}));
-        if (res.status === 409) {
-          showToast(payload.message || 'Operasi sedang berjalan (409 Conflict).', 'warning');
-        } else if (res.ok) {
-          showToast(payload.message || 'Backup manual dimulai di background.', 'info');
-          await fetchStatus();
-        } else {
-          showToast(payload.message || `Gagal memicu backup (HTTP ${res.status}).`, 'error');
-          btn.disabled = false;
-        }
-      } catch (err) {
-        showToast('Tidak dapat menghubungi server agent.', 'error');
-        btn.disabled = false;
-      }
-    }
-
-    // ------------------------------------------------------------------------
-    // Schedule, VSS & OS Service Functions
-    // ------------------------------------------------------------------------
+    // Schedule & App Download
     function getSelectedScheduleMode() {
-      const checked = document.querySelector('input[name="sched-mode"]:checked');
-      return checked ? checked.value : 'disabled';
+      const c = document.querySelector('input[name="sched-mode"]:checked');
+      return c ? c.value : 'disabled';
     }
-
     function getSelectedMultiStrategy() {
-      const checked = document.querySelector('input[name="sched-multi-strategy"]:checked');
-      return checked ? checked.value : 'fixed_times';
+      const c = document.querySelector('input[name="sched-multi-strategy"]:checked');
+      return c ? c.value : 'fixed_times';
     }
 
     function updateScheduleFormVisibility() {
       const mode = getSelectedScheduleMode();
-      const enabledEl = document.getElementById('sched-enabled');
-      if (mode === 'disabled') {
-        enabledEl.checked = false;
-      }
-
+      document.querySelectorAll('.sched-mode-card').forEach(card => {
+        const val = card.querySelector('input').value;
+        card.className = val === mode
+          ? 'sched-mode-card cursor-pointer rounded-xl border-2 border-olive bg-sage/50 p-3.5 transition'
+          : 'sched-mode-card cursor-pointer rounded-xl border-2 border-sage bg-white p-3.5 transition hover:border-mint';
+      });
       document.getElementById('sched-box-daily').classList.toggle('hidden', mode !== 'daily');
       document.getElementById('sched-box-multiple').classList.toggle('hidden', mode !== 'multiple_daily');
       document.getElementById('sched-box-weekly').classList.toggle('hidden', mode !== 'weekly');
@@ -1936,214 +1328,159 @@
     }
 
     function renderMultiTimesChips() {
+      multiDailyTimes = [...new Set(multiDailyTimes)].sort();
       const box = document.getElementById('sched-multi-times-chips');
-      if (!multiDailyTimes.length) {
-        box.innerHTML = '<span class="text-xs text-slate-500">Belum ada jam ditambahkan.</span>';
-        return;
-      }
-      const sorted = [...new Set(multiDailyTimes)].sort();
-      multiDailyTimes = sorted;
-      box.innerHTML = sorted.map(t => `
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 text-xs font-mono">
-          <span>${escapeHtml(t)}</span>
-          <button type="button" onclick="removeMultiTime('${escapeHtml(t)}')" class="text-indigo-300 hover:text-white">✕</button>
-        </span>`).join('');
+      box.innerHTML = multiDailyTimes.length
+        ? multiDailyTimes.map(t => `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sage text-forest text-xs font-mono font-semibold">${escapeHtml(t)} <button type="button" onclick="multiDailyTimes=multiDailyTimes.filter(x=>x!=='${escapeHtml(t)}'); renderMultiTimesChips();" class="text-olive hover:text-forest">✕</button></span>`).join('')
+        : '<span class="text-xs text-forest/50">Add at least one time.</span>';
     }
 
     function addMultiTime() {
-      const val = document.getElementById('sched-add-time-input').value;
-      if (!val) return;
-      if (!multiDailyTimes.includes(val)) {
-        multiDailyTimes.push(val);
-        renderMultiTimesChips();
-      }
-    }
-
-    function removeMultiTime(val) {
-      multiDailyTimes = multiDailyTimes.filter(t => t !== val);
-      renderMultiTimesChips();
+      const v = document.getElementById('sched-add-time-input').value;
+      if (v && !multiDailyTimes.includes(v)) { multiDailyTimes.push(v); renderMultiTimesChips(); }
     }
 
     async function loadScheduleConfig() {
       try {
         const res = await fetch('/api/schedule', { cache: 'no-store' });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-
+        if (!res.ok) return;
         const s = data.schedule || {};
-        document.getElementById('sched-enabled').checked = Boolean(s.enabled);
-        const modeVal = s.mode || 'disabled';
-        const modeRadio = document.querySelector(`input[name="sched-mode"][value="${modeVal}"]`);
-        if (modeRadio) modeRadio.checked = true;
-
+        const modeVal = s.enabled ? (s.mode || 'daily') : 'disabled';
+        const r = document.querySelector(`input[name="sched-mode"][value="${modeVal}"]`);
+        if (r) r.checked = true;
         document.getElementById('sched-daily-time').value = s.time || '02:00';
         document.getElementById('sched-weekly-time').value = s.time || '02:00';
-
-        const stratVal = s.multiple_strategy || 'fixed_times';
-        const stratRadio = document.querySelector(`input[name="sched-multi-strategy"][value="${stratVal}"]`);
-        if (stratRadio) stratRadio.checked = true;
-
+        const sr = document.querySelector(`input[name="sched-multi-strategy"][value="${s.multiple_strategy || 'fixed_times'}"]`);
+        if (sr) sr.checked = true;
         multiDailyTimes = Array.isArray(s.times) && s.times.length ? s.times : ['08:00', '14:00', '20:00'];
         renderMultiTimesChips();
-
         document.getElementById('sched-interval-hours').value = String(s.interval_hours || 6);
-
-        const daysSet = new Set((s.weekdays || ['mon', 'wed', 'fri']).map(d => d.toLowerCase()));
-        document.querySelectorAll('input[name="sched-weekday"]').forEach(cb => {
-          cb.checked = daysSet.has(cb.value);
-        });
-
+        const days = new Set((s.weekdays || ['mon', 'wed', 'fri']).map(d => d.toLowerCase()));
+        document.querySelectorAll('input[name="sched-weekday"]').forEach(cb => cb.checked = days.has(cb.value));
         document.getElementById('sched-use-vss').checked = data.use_vss !== false;
         document.getElementById('sched-vss-fallback').checked = data.vss_fallback !== false;
-        document.getElementById('sched-live-summary').textContent = data.description || '—';
-        document.getElementById('sched-live-next').textContent = data.next_scheduled_run
-          ? formatDateTime(data.next_scheduled_run)
-          : '—';
-
+        document.getElementById('sched-live-next').textContent = data.next_scheduled_run ? formatDateTime(data.next_scheduled_run) : 'Manual only';
         updateScheduleFormVisibility();
-      } catch (err) {
-        showToast(`Gagal memuat pengaturan jadwal: ${err.message}`, 'error');
-      }
+      } catch {}
     }
 
     async function saveScheduleConfig() {
       const mode = getSelectedScheduleMode();
-      const enabled = mode !== 'disabled' && document.getElementById('sched-enabled').checked;
-      const timeVal = mode === 'weekly'
-        ? document.getElementById('sched-weekly-time').value
-        : document.getElementById('sched-daily-time').value;
-      const weekdays = [...document.querySelectorAll('input[name="sched-weekday"]:checked')].map(cb => cb.value);
-
       const payload = {
         schedule: {
-          enabled,
+          enabled: mode !== 'disabled',
           mode,
-          time: timeVal || '02:00',
+          time: (mode === 'weekly' ? document.getElementById('sched-weekly-time').value : document.getElementById('sched-daily-time').value) || '02:00',
           multiple_strategy: getSelectedMultiStrategy(),
           times: multiDailyTimes,
           interval_hours: Number(document.getElementById('sched-interval-hours').value) || 6,
-          weekdays,
+          weekdays: [...document.querySelectorAll('input[name="sched-weekday"]:checked')].map(cb => cb.value),
         },
         use_vss: document.getElementById('sched-use-vss').checked,
         vss_fallback: document.getElementById('sched-vss-fallback').checked,
       };
-
-      try {
-        const res = await fetch('/api/schedule', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showToast(data.error || `Gagal menyimpan jadwal (HTTP ${res.status}).`, 'error');
-          return;
-        }
-        document.getElementById('sched-live-summary').textContent = data.description || '—';
-        document.getElementById('sched-live-next').textContent = data.next_scheduled_run
-          ? formatDateTime(data.next_scheduled_run)
-          : '—';
-        showToast(data.message || 'Jadwal & VSS berhasil disimpan ke config.toml.', 'success');
-        await fetchStatus();
-      } catch (err) {
-        showToast('Tidak dapat menghubungi agent saat menyimpan jadwal.', 'error');
-      }
+      const res = await fetch('/api/schedule', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast(data.error || 'Could not save settings.', 'error'); return; }
+      document.getElementById('sched-live-next').textContent = data.next_scheduled_run ? formatDateTime(data.next_scheduled_run) : 'Manual only';
+      showToast('Schedule & VSS settings saved.', 'success');
+      await fetchStatus();
     }
 
     async function loadServiceStatus() {
       try {
         const res = await fetch('/api/service/status', { cache: 'no-store' });
         const s = await res.json();
-        if (!res.ok) throw new Error(s.error || `HTTP ${res.status}`);
-
-        document.getElementById('svc-name').textContent = s.service_name || '—';
+        if (!res.ok) return;
         const stateEl = document.getElementById('svc-state');
-        stateEl.textContent = s.installed ? (s.running ? `RUNNING (${s.state_label})` : `INSTALLED · ${s.state_label}`) : 'Belum Terinstal';
-        stateEl.className = s.running
-          ? 'mt-1 font-mono font-semibold text-emerald-400'
-          : (s.installed ? 'mt-1 font-mono font-semibold text-amber-300' : 'mt-1 font-mono font-semibold text-slate-400');
-
-        const vssEl = document.getElementById('svc-vss-ready');
-        if (s.vss_supported) {
-          vssEl.textContent = s.vss_ready ? 'VSS Ready (Admin/SYSTEM)' : 'Non-Admin (Perlu Admin/Service)';
-          vssEl.className = s.vss_ready ? 'mt-1 font-mono font-semibold text-emerald-400' : 'mt-1 font-mono font-semibold text-amber-300';
+        const dotEl = document.getElementById('svc-state-dot');
+        if (s.running) {
+          stateEl.textContent = 'Service Running (Auto-Start)';
+          dotEl.className = 'h-2 w-2 rounded-full bg-olive';
+        } else if (s.installed) {
+          stateEl.textContent = `Installed (${s.state_label})`;
+          dotEl.className = 'h-2 w-2 rounded-full bg-amber-500';
         } else {
-          vssEl.textContent = s.is_elevated ? 'Root / Elevated' : 'Standard User';
-          vssEl.className = 'mt-1 font-mono font-semibold text-slate-200';
+          stateEl.textContent = 'Portable Mode';
+          dotEl.className = 'h-2 w-2 rounded-full bg-mint';
         }
-
-        document.getElementById('svc-os').textContent = (s.os_family || 'unknown').toUpperCase();
-        document.getElementById('svc-exe').textContent = s.executable_path || '—';
-        document.getElementById('svc-cfg').textContent = s.config_path || '—';
-        document.getElementById('svc-db').textContent = s.db_path || '—';
-
-        if (s.os_family === 'linux') {
-          document.getElementById('svc-script-os').value = 'linux';
-        }
-      } catch (err) {
-        console.error('Gagal memuat status service:', err);
-      }
+      } catch {}
     }
 
-    async function runServiceAction(action) {
+    async function loadDownloadInfo() {
       try {
-        const res = await fetch('/api/service/action', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          showToast(data.error || `Gagal menjalankan '${action}'. Jalankan installer script sebagai Administrator / sudo.`, 'warning');
+        const res = await fetch('/api/download/info', { cache: 'no-store' });
+        const info = await res.json();
+        if (!res.ok) return;
+        const msiBtn = document.getElementById('btn-download-msi');
+        const msiLabel = document.getElementById('btn-download-msi-label');
+        if (info.installer_available) {
+          const ext = info.installer_filename.endsWith('.msi') ? '.msi' : '.exe';
+          msiBtn.download = info.installer_filename;
+          msiLabel.textContent = `Download Windows Installer (${ext} · ${formatBytes(info.installer_size_bytes)})`;
+          msiBtn.classList.remove('opacity-50', 'pointer-events-none');
         } else {
-          showToast(data.message || `Service '${action}' berhasil.`, 'success');
-          await loadServiceStatus();
+          msiLabel.textContent = 'Windows Installer (not built yet)';
+          msiBtn.classList.add('opacity-50', 'pointer-events-none');
         }
-      } catch (err) {
-        showToast('Tidak dapat menghubungi server agent.', 'error');
-      }
+        const exeBtn = document.getElementById('btn-download-exe');
+        const exeLabel = document.getElementById('btn-download-exe-label');
+        if (info.exe_available) {
+          exeLabel.textContent = `Portable App (.exe · ${formatBytes(info.exe_size_bytes)})`;
+        } else {
+          exeBtn.classList.add('hidden');
+        }
+      } catch {}
     }
 
-    async function loadServiceScript() {
-      const targetOs = document.getElementById('svc-script-os').value;
+    async function fetchStatus() {
+      if (isPollingStatus) return;
+      isPollingStatus = true;
       try {
-        const res = await fetch(`/api/service/script?os=${encodeURIComponent(targetOs)}`, { cache: 'no-store' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        lastServiceScript = data;
-        document.getElementById('svc-script-preview').textContent = data.content || '';
-        document.getElementById('svc-script-instructions').innerHTML = (data.instructions || [])
-          .map(step => `<li>${escapeHtml(step)}</li>`)
-          .join('');
-      } catch (err) {
-        document.getElementById('svc-script-preview').textContent = `Gagal memuat script: ${err.message}`;
-      }
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) throw new Error();
+        setConnectionState(true);
+        renderStatus(await res.json());
+      } catch { setConnectionState(false); }
+      finally { isPollingStatus = false; }
     }
 
-    function downloadServiceScript() {
-      if (!lastServiceScript) return;
-      const blob = new Blob([lastServiceScript.content], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = lastServiceScript.filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    async function copyServiceScript() {
-      if (!lastServiceScript) return;
+    async function fetchHistory() {
       try {
-        await navigator.clipboard.writeText(lastServiceScript.content);
-        showToast('Installer script berhasil disalin ke clipboard.', 'info');
+        const res = await fetch('/api/history', { cache: 'no-store' });
+        if (res.ok) { const j = await res.json(); if (Array.isArray(j)) renderHistory(j); }
+      } catch {}
+    }
+
+    async function fetchRestoreHistory() {
+      try {
+        const res = await fetch('/api/restore/history', { cache: 'no-store' });
+        if (res.ok) { const j = await res.json(); if (Array.isArray(j)) renderRestoreHistory(j); }
+      } catch {}
+    }
+
+    async function triggerBackup() {
+      const btn = document.getElementById('backup-btn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/backup/now', { method: 'POST' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast('Backup started.', 'info');
+          await fetchStatus();
+        } else {
+          showToast(payload.message || 'Cannot start backup.', res.status === 409 ? 'warning' : 'error');
+          btn.disabled = false;
+        }
       } catch {
-        showToast('Gagal menyalin otomatis. Silakan copy manual dari kotak preview.', 'warning');
+        showToast('Cannot reach backup agent.', 'error');
+        btn.disabled = false;
       }
     }
 
-    // Initial load & polling
     fetchStatus();
     fetchHistory();
     setInterval(fetchStatus, 1000);

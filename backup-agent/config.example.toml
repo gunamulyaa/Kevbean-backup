@@ -1,0 +1,35 @@
+[repository]
+# Destination Restic repository path (use forward slashes on Windows)
+path = "C:/backup_repo"
+password = "CHANGE_ME_STRONG_PASSWORD"
+
+[backup]
+# Folders or files to back up
+sources = [
+    "C:/path/to/your/documents"
+]
+
+# Patterns to ignore during backup (optional)
+excludes = [
+    "node_modules",
+    ".git",
+    "*.tmp"
+]
+
+# Use Windows VSS (--use-fs-snapshot) to back up open/in-use files
+use_vss = true
+# Fall back automatically if running interactively without Administrator rights
+vss_fallback = true
+
+[schedule]
+enabled = false
+# Mode: "disabled" | "daily" | "multiple_daily" | "weekly"
+mode = "daily"
+# Local 24-hour time ("HH:MM") for "daily" and "weekly"
+time = "02:00"
+# Strategy for "multiple_daily": "fixed_times" | "interval_hours"
+multiple_strategy = "fixed_times"
+times = ["08:00", "14:00", "20:00"]
+interval_hours = 6
+# Days for "weekly": "mon", "tue", "wed", "thu", "fri", "sat", "sun"
+weekdays = ["mon", "wed", "fri"]

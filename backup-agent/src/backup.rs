@@ -195,7 +195,7 @@ async fn execute_restic(
         }
     }
 
-    let mut child = match Command::new("restic")
+    let mut child = match Command::new(crate::config::resolve_restic_binary())
         .args(&args)
         .env("RESTIC_PASSWORD", &config.repository.password)
         .stdout(Stdio::piped())

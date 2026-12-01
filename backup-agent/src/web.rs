@@ -5,8 +5,8 @@ use crate::restore::{self, BmrKitRequest, RestoreRequest};
 use crate::scheduler;
 use crate::service;
 use axum::extract::{Path as AxumPath, Query, State};
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse};
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{Local, Utc};
@@ -191,6 +191,11 @@ pub fn create_router(state: SharedState) -> Router {
         .route("/api/service/status", get(service_status_handler))
         .route("/api/service/script", get(service_script_handler))
         .route("/api/service/action", post(service_action_handler))
+        .route("/api/download/info", get(download_info_handler))
+        .route("/api/download/installer", get(download_installer_handler))
+        .route("/api/download/msi", get(download_msi_handler))
+        .route("/api/download/exe", get(download_exe_handler))
+        .route("/api/download/linux", get(download_linux_handler))
         .route("/api/snapshots", get(snapshots_handler))
         .route("/api/snapshots/:id/files", get(snapshot_files_handler))
         .route("/api/system/volumes", get(system_volumes_handler))
@@ -448,6 +453,221 @@ async fn service_action_handler(
         )
             .into_response(),
     }
+}
+
+fn find_windows_installer(config_path: &std::path::Path) -> Option<(PathBuf, &'static str)> {
+    let filenames = [
+        ("KevbeanBackupAgent-Setup.exe", "KevbeanBackupAgent-Setup.exe"),
+        ("KevbeanBackupAgent-Setup.msi", "KevbeanBackupAgent-Setup.msi"),
+    ];
+    let mut dirs = Vec::new();
+    if let Some(parent) = config_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            dirs.push(parent.join("dist"));
+            dirs.push(parent.to_path_buf());
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        dirs.push(cwd.join("dist"));
+        dirs.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            dirs.push(dir.to_path_buf());
+            dirs.push(dir.join("dist"));
+            if let Some(grand) = dir.parent().and_then(|p| p.parent()) {
+                dirs.push(grand.join("dist"));
+            }
+        }
+    }
+    for dir in dirs {
+        for (name, download_name) in filenames {
+            let p = dir.join(name);
+            if p.is_file() {
+                return Some((p, download_name));
+            }
+        }
+    }
+    None
+}
+
+fn find_msi_path(config_path: &std::path::Path) -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(parent) = config_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            candidates.push(parent.join("dist").join("KevbeanBackupAgent-Setup.msi"));
+            candidates.push(parent.join("KevbeanBackupAgent-Setup.msi"));
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("dist").join("KevbeanBackupAgent-Setup.msi"));
+        candidates.push(cwd.join("KevbeanBackupAgent-Setup.msi"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join("KevbeanBackupAgent-Setup.msi"));
+            candidates.push(dir.join("dist").join("KevbeanBackupAgent-Setup.msi"));
+            if let Some(grand) = dir.parent().and_then(|p| p.parent()) {
+                candidates.push(grand.join("dist").join("KevbeanBackupAgent-Setup.msi"));
+            }
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+fn find_exe_path(config_path: &std::path::Path) -> Option<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(parent) = config_path.parent() {
+        if !parent.as_os_str().is_empty() {
+            candidates.push(parent.join("dist").join("backup-agent.exe"));
+            candidates.push(parent.join("target").join("release").join("backup-agent.exe"));
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("dist").join("backup-agent.exe"));
+        candidates.push(cwd.join("target").join("release").join("backup-agent.exe"));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if exe.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false) {
+            candidates.push(exe);
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+async fn download_info_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let config_path = {
+        let guard = state.lock().await;
+        guard.config_path.clone()
+    };
+
+    let installer = find_windows_installer(&config_path);
+    let msi_path = find_msi_path(&config_path);
+    let exe_path = find_exe_path(&config_path);
+
+    let (installer_available, installer_filename, installer_size) = match installer {
+        Some((p, name)) => {
+            let sz = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+            (true, name, sz)
+        }
+        None => (false, "KevbeanBackupAgent-Setup.exe", 0),
+    };
+
+    let msi_size = msi_path
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let exe_size = exe_path
+        .as_ref()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .map(|m| m.len())
+        .unwrap_or(0);
+
+    Json(json!({
+        "installer_available": installer_available,
+        "installer_filename": installer_filename,
+        "installer_size_bytes": installer_size,
+        "msi_available": msi_path.is_some(),
+        "msi_filename": "KevbeanBackupAgent-Setup.msi",
+        "msi_size_bytes": msi_size,
+        "exe_available": exe_path.is_some(),
+        "exe_filename": "backup-agent.exe",
+        "exe_size_bytes": exe_size,
+        "linux_filename": "install-kevbean-linux.sh",
+    }))
+}
+
+async fn download_installer_handler(State(state): State<SharedState>) -> Response {
+    let config_path = {
+        let guard = state.lock().await;
+        guard.config_path.clone()
+    };
+    match find_windows_installer(&config_path) {
+        Some((path, name)) => serve_attachment(path, name).await,
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "error": "Installer belum dibuat. Jalankan build-installer.bat terlebih dahulu."
+            })),
+        )
+            .into_response(),
+    }
+}
+
+async fn serve_attachment(path: PathBuf, filename: &str) -> Response {
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => {
+            let mut resp = Response::new(axum::body::Body::from(bytes));
+            let headers = resp.headers_mut();
+            headers.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/octet-stream"),
+            );
+            if let Ok(val) =
+                HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
+            {
+                headers.insert(header::CONTENT_DISPOSITION, val);
+            }
+            resp
+        }
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca file {filename}: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn download_msi_handler(State(state): State<SharedState>) -> Response {
+    let config_path = {
+        let guard = state.lock().await;
+        guard.config_path.clone()
+    };
+    match find_msi_path(&config_path) {
+        Some(path) => serve_attachment(path, "KevbeanBackupAgent-Setup.msi").await,
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "error": "File installer MSI belum dibuat. Jalankan .\\build-msi.ps1 terlebih dahulu."
+            })),
+        )
+            .into_response(),
+    }
+}
+
+async fn download_exe_handler(State(state): State<SharedState>) -> Response {
+    let config_path = {
+        let guard = state.lock().await;
+        guard.config_path.clone()
+    };
+    match find_exe_path(&config_path) {
+        Some(path) => serve_attachment(path, "backup-agent.exe").await,
+        None => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "File backup-agent.exe tidak ditemukan." })),
+        )
+            .into_response(),
+    }
+}
+
+async fn download_linux_handler(State(state): State<SharedState>) -> Response {
+    let (config_path, db_path) = {
+        let guard = state.lock().await;
+        (guard.config_path.clone(), guard.db_path.clone())
+    };
+    let res = service::generate_service_install_script(&config_path, &db_path, Some("linux"));
+    let mut resp = Response::new(axum::body::Body::from(res.content));
+    let headers = resp.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/x-shellscript; charset=utf-8"),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"install-kevbean-linux.sh\""),
+    );
+    resp
 }
 
 async fn snapshots_handler(State(state): State<SharedState>) -> impl IntoResponse {

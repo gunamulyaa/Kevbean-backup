@@ -375,7 +375,7 @@ fn is_live_system_root(target: &str) -> bool {
 }
 
 pub async fn list_snapshots(config: &Config) -> Result<Vec<SnapshotInfo>> {
-    let output = Command::new("restic")
+    let output = Command::new(crate::config::resolve_restic_binary())
         .args(["-r", &config.repository.path, "snapshots", "--json"])
         .env("RESTIC_PASSWORD", &config.repository.password)
         .stdout(Stdio::piped())
@@ -430,7 +430,7 @@ pub async fn list_snapshot_files(
 ) -> Result<SnapshotBrowseResponse> {
     let safe_id = validate_snapshot_id(snapshot_id).map_err(|e| anyhow!(e))?;
 
-    let output = Command::new("restic")
+    let output = Command::new(crate::config::resolve_restic_binary())
         .args(["-r", &config.repository.path, "ls", &safe_id, "--json"])
         .env("RESTIC_PASSWORD", &config.repository.password)
         .stdout(Stdio::piped())
@@ -704,7 +704,7 @@ async fn execute_restic_restore(
         }
     }
 
-    let mut child = match Command::new("restic")
+    let mut child = match Command::new(crate::config::resolve_restic_binary())
         .args(&args)
         .env("RESTIC_PASSWORD", &config.repository.password)
         .stdout(Stdio::piped())
@@ -1288,7 +1288,7 @@ pub async fn capture_and_backup_bmr_profile(config: &Config) -> Result<BmrCaptur
         .await
         .with_context(|| format!("Gagal menulis file {BMR_PROFILE_FILE}"))?;
 
-    let output = Command::new("restic")
+    let output = Command::new(crate::config::resolve_restic_binary())
         .args([
             "-r",
             &config.repository.path,

@@ -1,1 +1,18 @@
+# Build outputs & compiled binaries
 /target
+/dist
+*.exe
+*.msi
+
+# Sensitive local configuration & credentials (use config.example.toml as template)
+config.toml
+Config.toml
+*.env
+
+# Local runtime databases & host system profiles
+*.db
+*.db-wal
+*.db-shm
+bmr_profile.json
+bmr-recover-*.ps1
+bmr-recover-*.sh

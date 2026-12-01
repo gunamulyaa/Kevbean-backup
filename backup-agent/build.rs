@@ -1,5 +1,5 @@
 fn main() {
-    println!("cargo:rerun-if-changed=kevbean.ico");
+    println!("cargo:rerun-if-changed=assets/kevbean.ico");
 
     #[cfg(windows)]
     {

@@ -157,9 +157,11 @@ All endpoints are served locally at `http://127.0.0.1:8080` by default (override
 | `GET` | `/api/history` | Last 100 backup jobs from SQLite `backup_jobs` (`trigger_source` & `used_vss` included) |
 | `POST` | `/api/backup/now` | Triggers a manual backup in the background |
 | `GET` / `POST` | `/api/schedule` | Read or update automatic backup schedule (`daily`, `multiple_daily`, `weekly`, `disabled`) and VSS settings (`use_vss`, `vss_fallback`), persisted to `config.toml` |
-| `GET` | `/api/service/status` | Inspect OS service state (`installed`, `running`, `is_elevated`, `vss_ready`, paths) |
-| `GET` | `/api/service/script?os=windows\|linux` | Generate downloadable Windows PowerShell or Linux `systemd` service installer script |
-| `POST` | `/api/service/action` | Run `install`, `uninstall`, `start`, or `stop` on the OS service (requires Admin/root) |
+| `GET` | `/api/service/status` | Inspect OS service state (`installed`, `running`, `is_elevated`, `vss_ready`) |
+| `GET` | `/api/download/info` | Returns available installer filenames and sizes (`.exe` / `.msi` / `.sh`) |
+| `GET` | `/api/download/installer` | Downloads the built Windows installer (`KevbeanBackupAgent-Setup.exe` or `.msi`) |
+| `GET` | `/api/download/exe` | Downloads the standalone portable `backup-agent.exe` |
+| `GET` | `/api/download/linux` | Downloads the 1-step Linux `systemd` installer script (`install-kevbean-linux.sh`) |
 | `GET` | `/api/snapshots` | Lists all snapshots in the configured Restic repository |
 | `GET` | `/api/snapshots/:id/files?dir=<path>&q=<search>` | Browses/searches files inside a snapshot and detects volume roots |
 | `GET` | `/api/system/volumes` | Lists mounted host drives/volumes with free space & OS system-drive indicator |
@@ -203,7 +205,7 @@ source "$HOME/.cargo/env"
 ```powershell
 mkdir C:\test_source, C:\test_repo
 "contoh isi file" | Out-File C:\test_source\dokumen.txt
-$env:RESTIC_PASSWORD = "password_rahasia_123"
+$env:RESTIC_PASSWORD = "CHANGE_ME_STRONG_PASSWORD"
 restic init -r C:\test_repo
 ```
 
@@ -211,17 +213,17 @@ restic init -r C:\test_repo
 ```bash
 mkdir -p /tmp/test_source /tmp/test_repo
 echo "contoh isi file" > /tmp/test_source/dokumen.txt
-RESTIC_PASSWORD="password_rahasia_123" restic init -r /tmp/test_repo
+RESTIC_PASSWORD="CHANGE_ME_STRONG_PASSWORD" restic init -r /tmp/test_repo
 ```
 
 ### 2. Configure `config.toml`
 
-Edit `backup-agent/Config.toml` (use lowercase `config.toml` on Linux/macOS):
+Copy `backup-agent/config.example.toml` to `backup-agent/config.toml` and update your repository path, password, and source folders:
 
 ```toml
 [repository]
 path = "C:/test_repo"
-password = "password_rahasia_123"
+password = "CHANGE_ME_STRONG_PASSWORD"
 
 [backup]
 sources = [
@@ -278,30 +280,21 @@ cd backup-agent
    - Toggle **Windows VSS (`--use-fs-snapshot`)** for open/in-use files.
    - Check OS service status or download 1-click Windows/Linux service installer scripts.
 
-### 5. Run Automatically as a Windows Service or Linux `systemd` Service
+### 5. Simple 1-Click Installer (Windows & Linux)
 
-#### Windows Service (Recommended — Enables Windows VSS Automatically)
-Running as a Windows Service under `LocalSystem` gives `restic --use-fs-snapshot` full Volume Shadow Copy permissions automatically so open/locked files are backed up cleanly.
+#### For End Users (No Technical Commands Needed)
+- **Windows**: Download **`KevbeanBackupAgent-Setup.exe`** directly from the **Schedule, VSS & Service** tab in the dashboard (or from `backup-agent/dist/KevbeanBackupAgent-Setup.exe`), double-click, and click **Next → Install**.
+  - Automatically bundles `backup-agent.exe` + `restic.exe` + `config.toml` + `kevbean.ico`.
+  - Automatically registers and starts the `KevbeanBackupAgent` Windows Service (`LocalSystem`, auto-start on boot, full **Windows VSS** privileges for open files).
+  - Adds a Desktop & Start Menu shortcut and opens `http://localhost:8080` automatically.
+  - Cleanly uninstalls and removes the service from **Windows Settings → Installed Apps**.
+- **Linux**: Run one command:
+  ```bash
+  sudo bash backup-agent/installer/install-linux.sh
+  ```
 
-Open **PowerShell as Administrator** and run:
-```powershell
-.\backup-agent\target\release\backup-agent.exe service install --config "C:\path\to\backup-agent\Config.toml"
-.\backup-agent\target\release\backup-agent.exe service start
-.\backup-agent\target\release\backup-agent.exe service status
-```
-To stop or uninstall:
-```powershell
-.\backup-agent\target\release\backup-agent.exe service stop
-.\backup-agent\target\release\backup-agent.exe service uninstall
-```
-
-#### Linux `systemd` Service
-```bash
-sudo ./backup-agent/target/release/backup-agent service install --config /etc/kevbean-backup/config.toml
-sudo ./backup-agent/target/release/backup-agent service start
-sudo ./backup-agent/target/release/backup-agent service status
-```
-(Add `--user` to install as a per-user `systemd --user` service instead of system-wide.)
+#### For Developers (Rebuilding the Installer)
+- **Windows Setup `.exe` (Inno Setup 6)**: Double-click `backup-agent/build-installer.bat` (or run `powershell -ExecutionPolicy Bypass -File .\backup-agent\build-installer.ps1`) → creates `backup-agent/dist/KevbeanBackupAgent-Setup.exe`.
 
 ---
 

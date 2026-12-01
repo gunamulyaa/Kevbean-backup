@@ -184,3 +184,18 @@ pub fn resolve_db_path(explicit: Option<&str>, config_path: &Path) -> PathBuf {
     }
     PathBuf::from(crate::db::DEFAULT_DB_PATH)
 }
+
+/// Resolves the `restic` executable: checks alongside `backup-agent` first (bundled installer),
+/// then falls back to `restic` on system `PATH`.
+pub fn resolve_restic_binary() -> PathBuf {
+    let bin_name = if cfg!(windows) { "restic.exe" } else { "restic" };
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let bundled = dir.join(bin_name);
+            if bundled.exists() {
+                return bundled;
+            }
+        }
+    }
+    PathBuf::from(bin_name)
+}
