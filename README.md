@@ -4,7 +4,12 @@ A lightweight, cross-platform **Rust** backup & restore agent and local monitori
 
 It wraps the `restic` CLI to run encrypted, deduplicated backups and multi-mode restores (**File/Folder Restore**, **Volume Restore**, and **BMR / Bare-Metal Recovery**), parses Restic's real-time JSON progress streams, records every backup and restore run into a local **SQLite** database, and serves a single-binary **Web Monitoring & Restore Dashboard** at `http://localhost:8080`.
 
-<img width="945" height="433" alt="image" src="https://github.com/user-attachments/assets/618b9392-fa49-494a-8e92-dd795f1d60f7" />
+<img width="497" height="369" alt="image" src="https://github.com/user-attachments/assets/f250214e-90f1-406b-8376-0c1393ea8162" />
+<img width="495" height="305" alt="image" src="https://github.com/user-attachments/assets/52d4b397-7439-4ac9-8c57-a9ee08bebc7a" />
+<img width="494" height="468" alt="image" src="https://github.com/user-attachments/assets/eead9cbe-4ba1-4f66-9829-51e53741071d" />
+
+
+
 
 ---
 
