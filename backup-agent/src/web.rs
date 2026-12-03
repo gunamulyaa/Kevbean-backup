@@ -184,6 +184,10 @@ struct ServiceActionRequest {
 pub fn create_router(state: SharedState) -> Router {
     Router::new()
         .route("/", get(index_handler))
+        .route("/favicon.ico", get(favicon_ico_handler))
+        .route("/favicon.png", get(favicon_png_handler))
+        .route("/kevbean.ico", get(favicon_ico_handler))
+        .route("/kevbean.png", get(kevbean_png_handler))
         .route("/api/status", get(status_handler))
         .route("/api/history", get(history_handler))
         .route("/api/backup/now", post(trigger_backup_handler))
@@ -193,6 +197,7 @@ pub fn create_router(state: SharedState) -> Router {
         .route("/api/service/action", post(service_action_handler))
         .route("/api/download/info", get(download_info_handler))
         .route("/api/download/installer", get(download_installer_handler))
+        .route("/api/download/service-script", get(download_service_script_handler))
         .route("/api/download/msi", get(download_msi_handler))
         .route("/api/download/exe", get(download_exe_handler))
         .route("/api/download/linux", get(download_linux_handler))
@@ -207,17 +212,77 @@ pub fn create_router(state: SharedState) -> Router {
         .with_state(state)
 }
 
-async fn index_handler() -> impl IntoResponse {
+async fn index_handler() -> Response {
     match Assets::get("index.html") {
         Some(file) => {
             let html = String::from_utf8_lossy(file.data.as_ref()).into_owned();
-            Html(html).into_response()
+            let mut resp = Html(html).into_response();
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-store, must-revalidate"),
+            );
+            resp
         }
         None => (
             StatusCode::NOT_FOUND,
             "Dashboard asset (assets/index.html) tidak ditemukan.",
         )
             .into_response(),
+    }
+}
+
+async fn favicon_ico_handler() -> Response {
+    match Assets::get("kevbean.ico") {
+        Some(file) => {
+            let mut resp = Response::new(axum::body::Body::from(file.data.into_owned()));
+            resp.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("image/x-icon"),
+            );
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-cache, must-revalidate"),
+            );
+            resp
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn favicon_png_handler() -> Response {
+    let asset = Assets::get("favicon.png").or_else(|| Assets::get("kevbean.png"));
+    match asset {
+        Some(file) => {
+            let mut resp = Response::new(axum::body::Body::from(file.data.into_owned()));
+            resp.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("image/png"),
+            );
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-cache, must-revalidate"),
+            );
+            resp
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn kevbean_png_handler() -> Response {
+    match Assets::get("kevbean.png") {
+        Some(file) => {
+            let mut resp = Response::new(axum::body::Body::from(file.data.into_owned()));
+            resp.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("image/png"),
+            );
+            resp.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-cache, must-revalidate"),
+            );
+            resp
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
@@ -519,16 +584,25 @@ fn find_exe_path(config_path: &std::path::Path) -> Option<PathBuf> {
     let mut candidates = Vec::new();
     if let Some(parent) = config_path.parent() {
         if !parent.as_os_str().is_empty() {
+            candidates.push(parent.join("dist").join("kevbean-backup.exe"));
+            candidates.push(parent.join("target").join("release").join("kevbean-backup.exe"));
             candidates.push(parent.join("dist").join("backup-agent.exe"));
             candidates.push(parent.join("target").join("release").join("backup-agent.exe"));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("dist").join("kevbean-backup.exe"));
+        candidates.push(cwd.join("target").join("release").join("kevbean-backup.exe"));
         candidates.push(cwd.join("dist").join("backup-agent.exe"));
         candidates.push(cwd.join("target").join("release").join("backup-agent.exe"));
     }
     if let Ok(exe) = std::env::current_exe() {
-        if exe.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false) {
+        if exe
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("exe"))
+            .unwrap_or(false)
+        {
             candidates.push(exe);
         }
     }
@@ -572,10 +646,27 @@ async fn download_info_handler(State(state): State<SharedState>) -> impl IntoRes
         "msi_filename": "KevbeanBackupAgent-Setup.msi",
         "msi_size_bytes": msi_size,
         "exe_available": exe_path.is_some(),
-        "exe_filename": "backup-agent.exe",
+        "exe_filename": "kevbean-backup.exe",
         "exe_size_bytes": exe_size,
+        "service_script_filename": "install-kevbean-service.ps1",
         "linux_filename": "install-kevbean-linux.sh",
     }))
+}
+
+async fn download_service_script_handler() -> Response {
+    let mut resp = Response::new(axum::body::Body::from(
+        service::PORTABLE_WINDOWS_INSTALLER_PS1,
+    ));
+    let headers = resp.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/plain; charset=utf-8"),
+    );
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_static("attachment; filename=\"install-kevbean-service.ps1\""),
+    );
+    resp
 }
 
 async fn download_installer_handler(State(state): State<SharedState>) -> Response {
@@ -642,10 +733,10 @@ async fn download_exe_handler(State(state): State<SharedState>) -> Response {
         guard.config_path.clone()
     };
     match find_exe_path(&config_path) {
-        Some(path) => serve_attachment(path, "backup-agent.exe").await,
+        Some(path) => serve_attachment(path, "kevbean-backup.exe").await,
         None => (
             StatusCode::NOT_FOUND,
-            Json(json!({ "error": "File backup-agent.exe tidak ditemukan." })),
+            Json(json!({ "error": "File kevbean-backup.exe tidak ditemukan." })),
         )
             .into_response(),
     }

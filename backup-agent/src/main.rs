@@ -48,7 +48,7 @@ fn parse_cli() -> CliOptions {
                     i += 1;
                 }
             }
-            "--db" => {
+            "--db" | "--db-path" => {
                 if i + 1 < args.len() {
                     opts.db_override = Some(args[i + 1].clone());
                     i += 1;
@@ -71,16 +71,16 @@ fn parse_cli() -> CliOptions {
 }
 
 fn print_help() {
-    println!("Kevbean Local Backup Agent");
+    println!("Kevbean Local Backup Agent (kevbean-backup)");
     println!();
     println!("USAGE:");
-    println!("  backup-agent [OPTIONS]");
-    println!("  backup-agent service <install|uninstall|start|stop|status> [OPTIONS]");
+    println!("  kevbean-backup [OPTIONS]");
+    println!("  kevbean-backup service <install|uninstall|start|stop|status> [OPTIONS]");
     println!();
     println!("OPTIONS:");
-    println!("  --config <PATH>   Path ke file config.toml (default: ./config.toml atau di folder executable)");
-    println!("  --db <PATH>       Path ke database SQLite (default: backup_history.db di folder config)");
-    println!("  --service         Jalankan dalam mode Windows Service (dipanggil otomatis oleh SCM)");
+    println!("  --config <PATH>   Path ke file config.toml (default: C:\\ProgramData\\KevbeanBackupAgent\\config.toml untuk service, atau ./config.toml)");
+    println!("  --db-path <PATH>  Path ke database SQLite (alias: --db; default: backup_history.db di folder config)");
+    println!("  --service         Jalankan dalam mode Windows Service (dipanggil otomatis oleh Windows SCM)");
     println!("  --user            Mode systemd --user (khusus Linux)");
     println!("  -h, --help        Tampilkan bantuan ini");
 }
@@ -92,7 +92,8 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    let config_path = config::resolve_config_path(opts.config_override.as_deref());
+    let config_path =
+        config::resolve_config_path(opts.config_override.as_deref(), opts.run_as_service);
     let db_path = config::resolve_db_path(opts.db_override.as_deref(), &config_path);
 
     if let Some(action) = opts.service_action {
@@ -132,19 +133,27 @@ pub async fn run_agent_runtime(
         std::env::var("BACKUP_AGENT_BIND").unwrap_or_else(|_| DEFAULT_BIND_ADDR.to_string());
 
     println!("==============================================");
-    println!("  Local Backup Agent & Monitoring Dashboard");
+    println!("  Kevbean Local Backup Agent & Dashboard");
     println!("==============================================");
-    println!("Mode       : {}", if running_as_service { "OS Service" } else { "Interactive" });
-    println!("Config     : {}", config_path.display());
-    println!("Repository : {}", config.repository.path);
-    println!("Sources    : {:?}", config.backup.sources);
     println!(
-        "VSS        : {} (fallback={})",
+        "Mode        : {}",
+        if running_as_service {
+            "OS Service (LocalSystem)"
+        } else {
+            "Interactive"
+        }
+    );
+    println!("Config      : {}", config_path.display());
+    println!("Repository  : {}", config.repository.path);
+    println!("Sources     : {:?}", config.backup.sources);
+    println!("Compression : {}", config.normalized_compression());
+    println!(
+        "VSS         : {} (fallback={})",
         config.backup.use_vss, config.backup.vss_fallback
     );
-    println!("Schedule   : {}", scheduler::describe_schedule(&config.schedule));
-    println!("Database   : {}", db_path.display());
-    println!("Dashboard  : http://{bind_addr}");
+    println!("Schedule    : {}", scheduler::describe_schedule(&config.schedule));
+    println!("Database    : {}", db_path.display());
+    println!("Dashboard   : http://{bind_addr}");
     if !running_as_service {
         println!("Tekan Ctrl+C untuk menghentikan agent.");
     }

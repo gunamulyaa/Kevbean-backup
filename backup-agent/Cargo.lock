@@ -109,23 +109,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "backup-agent"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "rusqlite",
- "rust-embed",
- "serde",
- "serde_json",
- "tokio",
- "toml 0.8.23",
- "windows-service",
- "winresource",
-]
-
-[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -464,6 +447,23 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "kevbean-backup"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "rusqlite",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 0.8.23",
+ "windows-service",
+ "winresource",
 ]
 
 [[package]]

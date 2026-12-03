@@ -3,6 +3,7 @@ use crate::db::{Database, NewBackupJob};
 use crate::web::{AgentStatus, SharedState};
 use chrono::Utc;
 use serde::Deserialize;
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Instant;
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -44,7 +45,8 @@ struct ResticSummary {
 }
 
 struct BackupOutcome {
-    success: bool,
+    status: &'static str, // "SUCCESS" | "PARTIAL" | "FAILED"
+    snapshot_created: bool,
     files_new: i64,
     files_changed: i64,
     data_added_bytes: i64,
@@ -67,24 +69,41 @@ pub async fn run_backup_job(
     let want_vss = cfg!(windows) && config.backup.use_vss;
 
     println!(
-        "[backup] Memulai backup ({trigger_source}, vss={want_vss}) untuk {:?} pada {start_time}...",
-        config.backup.sources
+        "[backup] Memulai backup ({trigger_source}, vss={want_vss}, compression={}) untuk {:?} -> {} pada {start_time}...",
+        config.normalized_compression(),
+        config.backup.sources,
+        config.repository.path
     );
 
-    let mut outcome = execute_restic(&config, &state, started_instant, want_vss).await;
+    let mut outcome = match ensure_repository_ready(&config).await {
+        Ok(()) => execute_restic(&config, &state, started_instant, want_vss).await,
+        Err(err_msg) => {
+            eprintln!("[backup] Validasi repository gagal: {err_msg}");
+            BackupOutcome {
+                status: "FAILED",
+                snapshot_created: false,
+                files_new: 0,
+                files_changed: 0,
+                data_added_bytes: 0,
+                duration_secs: started_instant.elapsed().as_secs_f64(),
+                error_message: Some(err_msg),
+                used_vss: false,
+            }
+        }
+    };
 
-    // Jika Windows VSS gagal karena kurang hak akses (non-admin) dan vss_fallback aktif,
-    // coba ulang otomatis tanpa --use-fs-snapshot agar backup tetap berjalan.
-    if !outcome.success && want_vss && config.backup.vss_fallback {
+    // Fallback tanpa VSS HANYA jika snapshot gagal total dibuat (bukan exit code 3 / PARTIAL)
+    // DAN pesan error secara spesifik menunjukkan kegagalan hak akses VSS.
+    if !outcome.snapshot_created && want_vss && config.backup.vss_fallback {
         let is_vss_perm_err = outcome
             .error_message
             .as_deref()
             .map(|m| {
                 let lower = m.to_lowercase();
-                lower.contains("vss")
+                lower.contains("vss error:")
                     || lower.contains("e_accessdenied")
-                    || lower.contains("shadow")
                     || lower.contains("sufficient backup privileges")
+                    || lower.contains("creating vss snapshot failed")
             })
             .unwrap_or(false);
 
@@ -93,11 +112,12 @@ pub async fn run_backup_job(
                 "[backup] Peringatan VSS: hak akses tidak mencukupi (jalankan sebagai Administrator atau Windows Service agar VSS aktif). Mencoba ulang tanpa VSS..."
             );
             let mut retry = execute_restic(&config, &state, started_instant, false).await;
-            if retry.success {
-                retry.error_message = Some(
-                    "Catatan: Backup berhasil (fallback tanpa VSS). Jalankan sebagai Windows Service (LocalSystem) atau Administrator agar VSS aktif untuk file yang sedang terbuka."
-                        .to_string(),
-                );
+            if retry.snapshot_created {
+                let note = "Catatan: Backup berjalan tanpa VSS (fallback non-Admin). Jalankan sebagai Windows Service (LocalSystem) atau Administrator agar VSS aktif penuh.";
+                retry.error_message = Some(match retry.error_message {
+                    Some(prev) => format!("{note}\n\n{prev}"),
+                    None => note.to_string(),
+                });
             }
             outcome = retry;
         }
@@ -105,11 +125,10 @@ pub async fn run_backup_job(
 
     let end_time = Utc::now().to_rfc3339();
 
-    let status_label = if outcome.success { "SUCCESS" } else { "FAILED" };
     let new_job = NewBackupJob {
         start_time,
         end_time,
-        status: status_label.to_string(),
+        status: outcome.status.to_string(),
         files_new: outcome.files_new,
         files_changed: outcome.files_changed,
         data_added_bytes: outcome.data_added_bytes,
@@ -145,14 +164,99 @@ pub async fn run_backup_job(
     guard.current_file = None;
     guard.seconds_remaining = None;
     guard.last_status = Some(new_job.status);
-    guard.last_error = if outcome.success {
+    guard.last_error = if outcome.status == "SUCCESS" {
         None
     } else {
         outcome.error_message
     };
-    if outcome.success {
+    if outcome.snapshot_created {
         guard.progress_percent = 100.0;
     }
+}
+
+fn is_remote_repo_url(repo_path: &str) -> bool {
+    let lower = repo_path.trim().to_lowercase();
+    lower.starts_with("s3:")
+        || lower.starts_with("sftp:")
+        || lower.starts_with("rest:")
+        || lower.starts_with("rclone:")
+        || lower.starts_with("b2:")
+        || lower.starts_with("azure:")
+        || lower.starts_with("gs:")
+        || lower.starts_with("swift:")
+}
+
+/// Validates that the target local/external drive (e.g., `F:\`) is mounted/attached,
+/// and automatically runs `restic init` if the repository folder has not yet been initialized.
+async fn ensure_repository_ready(config: &Config) -> Result<(), String> {
+    let repo_raw = config.repository.path.trim();
+    if repo_raw.is_empty() {
+        return Err("Konfigurasi repository.path pada config.toml kosong.".to_string());
+    }
+
+    if is_remote_repo_url(repo_raw) {
+        return Ok(());
+    }
+
+    // Check Windows drive letter availability (e.g. "F:/restic-repo" -> "F:\")
+    let bytes = repo_raw.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        let drive_letter = (bytes[0] as char).to_ascii_uppercase();
+        let drive_root = format!("{drive_letter}:\\");
+        if !Path::new(&drive_root).exists() {
+            return Err(format!(
+                "Drive tujuan backup ({drive_root}) tidak terdeteksi atau sedang tercabut. Pastikan drive eksternal {drive_letter}: terpasang sebelum menjalankan backup."
+            ));
+        }
+    }
+
+    // Check if the repository is already initialized (Restic always creates a `config` file in the repo root)
+    let repo_dir = Path::new(repo_raw);
+    let repo_config_file = repo_dir.join("config");
+    if repo_config_file.exists() {
+        return Ok(());
+    }
+
+    println!(
+        "[backup] Repository di '{}' belum diinisialisasi. Menjalankan 'restic init' secara otomatis...",
+        repo_raw
+    );
+
+    if let Err(err) = std::fs::create_dir_all(repo_dir) {
+        return Err(format!(
+            "Drive tersedia, namun gagal membuat folder repository '{repo_raw}': {err}"
+        ));
+    }
+
+    let init_output = Command::new(crate::config::resolve_restic_binary())
+        .args(["-r", repo_raw, "init"])
+        .env("RESTIC_PASSWORD", &config.repository.password)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|err| {
+            format!(
+                "Gagal menjalankan 'restic init' otomatis untuk '{repo_raw}'. Pastikan restic terinstal: {err}"
+            )
+        })?;
+
+    if !init_output.status.success() {
+        let stderr = String::from_utf8_lossy(&init_output.stderr);
+        let stdout = String::from_utf8_lossy(&init_output.stdout);
+        let detail = if !stderr.trim().is_empty() {
+            stderr.trim()
+        } else {
+            stdout.trim()
+        };
+        return Err(format!(
+            "Inisialisasi otomatis repository Restic di '{repo_raw}' gagal ({}): {detail}",
+            init_output.status
+        ));
+    }
+
+    println!("[backup] Repository Restic di '{repo_raw}' berhasil diinisialisasi otomatis.");
+    Ok(())
 }
 
 async fn execute_restic(
@@ -163,7 +267,8 @@ async fn execute_restic(
 ) -> BackupOutcome {
     if config.backup.sources.is_empty() {
         return BackupOutcome {
-            success: false,
+            status: "FAILED",
+            snapshot_created: false,
             files_new: 0,
             files_changed: 0,
             data_added_bytes: 0,
@@ -173,12 +278,27 @@ async fn execute_restic(
         };
     }
 
+    let compression = config.normalized_compression();
     let mut args = vec![
         "-r".to_string(),
         config.repository.path.clone(),
+        "--compression".to_string(),
+        compression.to_string(),
         "backup".to_string(),
         "--json".to_string(),
+        "--exclude-caches".to_string(),
     ];
+
+    if cfg!(windows) {
+        // Lewati placeholder cloud-only OneDrive/iCloud agar tidak memicu "Access to the cloud file is denied"
+        args.push("--exclude-cloud-files".to_string());
+        // Lewati Windows App Execution Aliases (reparse point irregular yang selalu memicu exit code 3)
+        args.push("--iexclude".to_string());
+        args.push("**/AppData/Local/Microsoft/WindowsApps/**".to_string());
+        // Lewati file lock internal OneDrive
+        args.push("--iexclude".to_string());
+        args.push("**/.849C9593-D756-4E56-8D6E-42412F2A707B".to_string());
+    }
 
     if use_vss {
         args.push("--use-fs-snapshot".to_string());
@@ -190,7 +310,7 @@ async fn execute_restic(
 
     for exc in &config.backup.excludes {
         if !exc.trim().is_empty() {
-            args.push("--exclude".to_string());
+            args.push("--iexclude".to_string());
             args.push(exc.clone());
         }
     }
@@ -206,7 +326,8 @@ async fn execute_restic(
         Ok(child) => child,
         Err(err) => {
             return BackupOutcome {
-                success: false,
+                status: "FAILED",
+                snapshot_created: false,
                 files_new: 0,
                 files_changed: 0,
                 data_added_bytes: 0,
@@ -225,18 +346,26 @@ async fn execute_restic(
     // Baca stderr secara paralel agar buffer pipe tidak penuh (mencegah deadlock)
     let stderr_task = tokio::spawn(async move {
         let mut collected = Vec::new();
+        let mut total_lines = 0usize;
         if let Some(stderr) = stderr {
             let mut lines = BufReader::new(stderr).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                eprintln!("[restic stderr] {line}");
-                collected.push(line);
+                total_lines += 1;
+                if total_lines <= 30 {
+                    eprintln!("[restic stderr] {line}");
+                    collected.push(line);
+                }
             }
+        }
+        if total_lines > 30 {
+            collected.push(format!("... (+{} baris stderr lainnya diringkas)", total_lines - 30));
         }
         collected.join("\n")
     });
 
     let mut summary: Option<ResticSummary> = None;
     let mut json_errors: Vec<String> = Vec::new();
+    let mut total_json_errors: usize = 0;
 
     if let Some(stdout) = stdout {
         let mut lines = BufReader::new(stdout).lines();
@@ -300,7 +429,15 @@ async fn execute_restic(
                                     .and_then(|v| v.as_str())
                             })
                             .unwrap_or(trimmed);
-                        json_errors.push(msg.to_string());
+                        let item = val.get("item").and_then(|v| v.as_str());
+                        let formatted = match item {
+                            Some(it) if !it.is_empty() && !msg.contains(it) => format!("{it}: {msg}"),
+                            _ => msg.to_string(),
+                        };
+                        total_json_errors += 1;
+                        if json_errors.len() < 25 {
+                            json_errors.push(formatted);
+                        }
                     }
                     _ => {}
                 },
@@ -333,12 +470,49 @@ async fn execute_restic(
             };
 
             BackupOutcome {
-                success: true,
+                status: "SUCCESS",
+                snapshot_created: true,
                 files_new,
                 files_changed,
                 data_added_bytes,
                 duration_secs,
                 error_message: None,
+                used_vss: use_vss,
+            }
+        }
+        Ok(exit_status) if exit_status.code() == Some(3) && summary.is_some() => {
+            // Restic exit code 3: snapshot berhasil dibuat, namun sebagian file tidak dapat dibaca
+            println!(
+                "Status Akhir: PARTIAL (Exit code 3 — snapshot tersimpan, {total_json_errors} item dilewati)"
+            );
+            let sum = summary.unwrap();
+            let mut parts = vec![format!(
+                "Snapshot berhasil dibuat, namun {total_json_errors} file tidak dapat dibaca dan dilewati (exit code 3):"
+            )];
+            if !json_errors.is_empty() {
+                parts.push(json_errors.join("\n"));
+                if total_json_errors > json_errors.len() {
+                    parts.push(format!(
+                        "... (+{} item lainnya diringkas)",
+                        total_json_errors - json_errors.len()
+                    ));
+                }
+            } else if !stderr_output.trim().is_empty() {
+                parts.push(stderr_output.trim().to_string());
+            }
+
+            BackupOutcome {
+                status: "PARTIAL",
+                snapshot_created: true,
+                files_new: to_i64(sum.files_new),
+                files_changed: to_i64(sum.files_changed),
+                data_added_bytes: to_i64(sum.data_added),
+                duration_secs: if sum.total_duration > 0.0 {
+                    sum.total_duration
+                } else {
+                    elapsed_secs
+                },
+                error_message: Some(parts.join("\n")),
                 used_vss: use_vss,
             }
         }
@@ -354,6 +528,12 @@ async fn execute_restic(
             }
             if !json_errors.is_empty() {
                 parts.push(json_errors.join("\n"));
+                if total_json_errors > json_errors.len() {
+                    parts.push(format!(
+                        "... (+{} error lainnya diringkas)",
+                        total_json_errors - json_errors.len()
+                    ));
+                }
             }
 
             let (files_new, files_changed, data_added_bytes) = match summary {
@@ -366,7 +546,8 @@ async fn execute_restic(
             };
 
             BackupOutcome {
-                success: false,
+                status: "FAILED",
+                snapshot_created: false,
                 files_new,
                 files_changed,
                 data_added_bytes,
@@ -382,7 +563,8 @@ async fn execute_restic(
                 msg.push_str(stderr_output.trim());
             }
             BackupOutcome {
-                success: false,
+                status: "FAILED",
+                snapshot_created: false,
                 files_new: 0,
                 files_changed: 0,
                 data_added_bytes: 0,

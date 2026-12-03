@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kevbean Backup Agent</title>
+  <title>Kevbean - Backup Agent</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=kb2" />
+  <link rel="icon" type="image/x-icon" href="/kevbean.ico?v=kb2" />
+  <link rel="shortcut icon" type="image/x-icon" href="/kevbean.ico?v=kb2" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -39,11 +42,6 @@
   <header class="bg-forest text-white sticky top-0 z-30 shadow-sm">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <div class="h-9 w-9 rounded-xl bg-olive/40 border border-mint/40 flex items-center justify-center text-sage">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-          </svg>
-        </div>
         <div>
           <h1 class="text-base font-bold tracking-tight leading-tight">Kevbean Backup</h1>
           <div class="flex items-center gap-1.5 text-[11px] text-sage/80">
@@ -711,10 +709,19 @@
           <a
             id="btn-download-exe"
             href="/api/download/exe"
-            download="backup-agent.exe"
+            download="kevbean-backup.exe"
             class="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold bg-sage hover:bg-mint text-forest transition"
           >
-            <span id="btn-download-exe-label">Portable App (.exe)</span>
+            <span id="btn-download-exe-label">kevbean-backup.exe</span>
+          </a>
+
+          <a
+            id="btn-download-service-script"
+            href="/api/download/service-script"
+            download="install-kevbean-service.ps1"
+            class="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage text-forest border border-sage transition"
+          >
+            Service Script (.ps1)
           </a>
 
           <a
@@ -726,6 +733,20 @@
             Linux Installer (.sh)
           </a>
         </div>
+
+        <details class="rounded-xl bg-canvas border border-sage px-4 py-3 text-xs" ontoggle="if(this.open) loadPortableServiceScript()">
+          <summary class="cursor-pointer font-semibold text-forest/80 hover:text-forest select-none flex items-center justify-between">
+            <span>Portable Windows Service Script (<code class="font-mono text-olive">install-kevbean-service.ps1</code>)</span>
+            <span class="text-olive">Preview / Copy ▾</span>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-sage space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-forest/70">100% portable (<code class="font-mono">$PSScriptRoot</code>) — installs to <code class="font-mono">Program Files</code> &amp; <code class="font-mono">ProgramData</code> as <code class="font-mono">LocalSystem</code> (VSS ready).</span>
+              <button type="button" onclick="copyPortableServiceScript()" class="px-3 py-1 rounded-lg bg-olive hover:bg-forest text-white font-semibold shrink-0 transition">Copy Script</button>
+            </div>
+            <pre id="portable-svc-script-preview" class="p-3.5 rounded-xl bg-forest text-sage text-[11px] font-mono overflow-x-auto max-h-60 overflow-y-auto">Loading portable script...</pre>
+          </div>
+        </details>
       </section>
     </div>
   </main>
@@ -934,6 +955,7 @@
         fetchRestoreHistory();
         if (restoreTabInitialized) loadSnapshots();
         if (data.last_status === 'SUCCESS') showToast('Backup completed successfully.', 'success');
+        else if (data.last_status === 'PARTIAL') showToast('Backup snapshot created with some skipped files. Check log details.', 'warning');
         else if (data.last_status === 'FAILED') showToast('Backup failed. Check details below.', 'error');
         else if (data.last_status === 'RESTORE_SUCCESS') showToast('Restore completed successfully.', 'success');
         else if (data.last_status === 'RESTORE_FAILED') showToast('Restore failed. Check details below.', 'error');
@@ -944,7 +966,7 @@
     function renderHistory(jobs) {
       historyCache = jobs;
       const tbody = document.getElementById('history-tbody');
-      const okCount = jobs.filter(j => j.status === 'SUCCESS').length;
+      const okCount = jobs.filter(j => j.status === 'SUCCESS' || j.status === 'PARTIAL').length;
       const failCount = jobs.length - okCount;
       const totalAdded = jobs.reduce((a, j) => a + (Number(j.data_added_bytes) || 0), 0);
 
@@ -960,15 +982,18 @@
 
       tbody.innerHTML = jobs.map((job, idx) => {
         const ok = job.status === 'SUCCESS';
+        const partial = job.status === 'PARTIAL';
         const statusPill = ok
           ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">Success</span>'
-          : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>';
+          : (partial
+              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Partial</span>'
+              : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>');
         const autoPill = job.trigger_source === 'SCHEDULED'
           ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mint/30 text-forest">Auto</span>' : '';
         const vssPill = job.used_vss
           ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-forest text-sage">VSS</span>' : '';
         const detail = job.error_message
-          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-semibold ${ok ? 'text-olive' : 'text-red-600'} hover:underline">${ok ? 'Note' : 'View Error'}</button>`
+          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-semibold ${ok ? 'text-olive' : (partial ? 'text-amber-700' : 'text-red-600')} hover:underline">${ok ? 'Note' : (partial ? 'Skipped Files' : 'View Error')}</button>`
           : '<span class="text-xs text-forest/40">—</span>';
 
         return `
@@ -1429,11 +1454,38 @@
         const exeBtn = document.getElementById('btn-download-exe');
         const exeLabel = document.getElementById('btn-download-exe-label');
         if (info.exe_available) {
-          exeLabel.textContent = `Portable App (.exe · ${formatBytes(info.exe_size_bytes)})`;
+          exeBtn.download = info.exe_filename || 'kevbean-backup.exe';
+          exeLabel.textContent = `kevbean-backup.exe (${formatBytes(info.exe_size_bytes)})`;
         } else {
           exeBtn.classList.add('hidden');
         }
       } catch {}
+    }
+
+    let portableScriptCache = '';
+    async function loadPortableServiceScript() {
+      if (portableScriptCache) return;
+      try {
+        const res = await fetch('/api/service/script?os=windows', { cache: 'no-store' });
+        const data = await res.json();
+        if (res.ok && data.content) {
+          portableScriptCache = data.content;
+          document.getElementById('portable-svc-script-preview').textContent = data.content;
+        }
+      } catch {
+        document.getElementById('portable-svc-script-preview').textContent = 'Failed to load script.';
+      }
+    }
+
+    async function copyPortableServiceScript() {
+      if (!portableScriptCache) await loadPortableServiceScript();
+      if (!portableScriptCache) return;
+      try {
+        await navigator.clipboard.writeText(portableScriptCache);
+        showToast('Portable service script copied to clipboard.', 'success');
+      } catch {
+        showToast('Could not copy automatically.', 'warning');
+      }
     }
 
     async function fetchStatus() {

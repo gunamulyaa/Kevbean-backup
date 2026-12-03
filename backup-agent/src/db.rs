@@ -78,9 +78,18 @@ pub struct Database {
 
 impl Database {
     pub fn new<P: AsRef<Path>>(path: P) -> Result<Self> {
-        let db = Self {
-            path: path.as_ref().to_path_buf(),
-        };
+        let path_buf = path.as_ref().to_path_buf();
+        if let Some(parent) = path_buf.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent).with_context(|| {
+                    format!(
+                        "Gagal membuat direktori database SQLite: {}",
+                        parent.display()
+                    )
+                })?;
+            }
+        }
+        let db = Self { path: path_buf };
         db.init()?;
         Ok(db)
     }

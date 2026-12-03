@@ -11,7 +11,8 @@ if [[ $EUID -ne 0 ]]; then
   exit 1
 fi
 
-INSTALL_DIR="/opt/kevbean-backup-agent"
+INSTALL_DIR="/opt/kevbean-backup"
+DATA_DIR="/etc/kevbean-backup"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "[1/3] Installing Restic (if needed)..."
@@ -25,30 +26,30 @@ if ! command -v restic >/dev/null 2>&1; then
 fi
 
 echo "[2/3] Installing Kevbean Backup Agent to $INSTALL_DIR..."
-mkdir -p "$INSTALL_DIR"
-if [[ -f "$SCRIPT_DIR/../target/release/backup-agent" ]]; then
-  cp "$SCRIPT_DIR/../target/release/backup-agent" "$INSTALL_DIR/backup-agent"
-elif [[ -f "$SCRIPT_DIR/backup-agent" ]]; then
-  cp "$SCRIPT_DIR/backup-agent" "$INSTALL_DIR/backup-agent"
+mkdir -p "$INSTALL_DIR" "$DATA_DIR"
+if [[ -f "$SCRIPT_DIR/../target/release/kevbean-backup" ]]; then
+  cp "$SCRIPT_DIR/../target/release/kevbean-backup" "$INSTALL_DIR/kevbean-backup"
+elif [[ -f "$SCRIPT_DIR/kevbean-backup" ]]; then
+  cp "$SCRIPT_DIR/kevbean-backup" "$INSTALL_DIR/kevbean-backup"
 else
-  echo "backup-agent binary not found. Run 'cargo build --release' first." >&2
+  echo "kevbean-backup binary not found. Run 'cargo build --release' first." >&2
   exit 1
 fi
-chmod +x "$INSTALL_DIR/backup-agent"
+chmod +x "$INSTALL_DIR/kevbean-backup"
 
-if [[ ! -f "$INSTALL_DIR/config.toml" ]]; then
+if [[ ! -f "$DATA_DIR/config.toml" ]]; then
   if [[ -f "$SCRIPT_DIR/../config.toml" ]]; then
-    cp "$SCRIPT_DIR/../config.toml" "$INSTALL_DIR/config.toml"
+    cp "$SCRIPT_DIR/../config.toml" "$DATA_DIR/config.toml"
   elif [[ -f "$SCRIPT_DIR/../Config.toml" ]]; then
-    cp "$SCRIPT_DIR/../Config.toml" "$INSTALL_DIR/config.toml"
+    cp "$SCRIPT_DIR/../Config.toml" "$DATA_DIR/config.toml"
   elif [[ -f "$SCRIPT_DIR/../config.example.toml" ]]; then
-    cp "$SCRIPT_DIR/../config.example.toml" "$INSTALL_DIR/config.toml"
+    cp "$SCRIPT_DIR/../config.example.toml" "$DATA_DIR/config.toml"
   fi
 fi
 
 echo "[3/3] Registering and starting background service..."
-"$INSTALL_DIR/backup-agent" service install --config "$INSTALL_DIR/config.toml" --db "$INSTALL_DIR/backup_history.db"
-"$INSTALL_DIR/backup-agent" service start
+"$INSTALL_DIR/kevbean-backup" service install --config "$DATA_DIR/config.toml" --db-path "$DATA_DIR/backup_history.db"
+"$INSTALL_DIR/kevbean-backup" service start
 
 echo ""
 echo "Done! Kevbean Backup Agent is running automatically."

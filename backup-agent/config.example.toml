@@ -1,25 +1,54 @@
 [repository]
-# Destination Restic repository path (use forward slashes on Windows)
-path = "C:/backup_repo"
+# Destination Restic repository path (e.g. external drive F:/restic-repo)
+path = "F:/restic-repo"
 password = "CHANGE_ME_STRONG_PASSWORD"
 
 [backup]
 # Folders or files to back up
 sources = [
-    "C:/path/to/your/documents"
+    "C:/Users/YourUsername"
 ]
 
-# Patterns to ignore during backup (optional)
+# Safe exclusions to avoid cache/build bloat, WindowsApp aliases, and temporary lock errors
 excludes = [
-    "node_modules",
-    ".git",
-    "*.tmp"
+    "**/AppData/Local/Temp/**",
+    "**/AppData/Local/Microsoft/Windows/INetCache/**",
+    "**/AppData/Local/Microsoft/Windows/WebCache/**",
+    "**/AppData/Local/Microsoft/Windows/UsrClass.dat*",
+    "**/AppData/Local/Microsoft/WindowsApps/**",
+    "**/AppData/Local/Comms/UnistoreDB/**",
+    "**/AppData/Local/CrashDumps/**",
+    "**/AppData/Local/Google/Chrome/User Data/**/Cache/**",
+    "**/AppData/Local/Microsoft/Edge/User Data/**/Cache/**",
+    "**/AppData/Local/Microsoft/Copilot/User Data/**",
+    "**/AppData/Local/Packages/*/LocalCache/**",
+    "**/AppData/Local/Packages/*/TempState/**",
+    "**/AppData/Local/Packages/*/LocalState/EBWebView/**",
+    "**/GPUCache/**",
+    "**/DawnGraphiteCache/**",
+    "**/DawnWebGPUCache/**",
+    "**/GrShaderCache/**",
+    "**/ShaderCache/**",
+    "**/Cache_Data/**",
+    "**/Code Cache/**",
+    "**/EBWebView/**",
+    "**/NTUSER.DAT*",
+    "**/ntuser.dat*",
+    "**/node_modules/**",
+    "**/target/**",
+    "**/.venv/**",
+    "**/venv/**",
+    "**/__pycache__/**",
+    "**/.cache/**",
+    "*.tmp",
 ]
 
 # Use Windows VSS (--use-fs-snapshot) to back up open/in-use files
 use_vss = true
 # Fall back automatically if running interactively without Administrator rights
 vss_fallback = true
+# Restic compression mode: "max" | "auto" | "off"
+compression = "max"
 
 [schedule]
 enabled = false
