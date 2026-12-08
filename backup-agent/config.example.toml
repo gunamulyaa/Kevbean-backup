@@ -62,3 +62,17 @@ times = ["08:00", "14:00", "20:00"]
 interval_hours = 6
 # Days for "weekly": "mon", "tue", "wed", "thu", "fri", "sat", "sun"
 weekdays = ["mon", "wed", "fri"]
+
+[security]
+# Enable integrated EDR, Antivirus (YARA + SHA-256), Port/CVE/IOC Scanner & Threat Feed Sync
+enabled = true
+# Folders monitored in real time and scanned by AV (if empty, uses [backup].sources)
+watch_paths = []
+# Additional exclusions (backup repository, quarantine/, rules/, feeds/, DB & restic are auto-excluded)
+excluded_paths = []
+rules_dir = "rules"
+quarantine_dir = "quarantine"
+feeds_dir = "feeds"
+auto_quarantine = true
+max_scan_file_mb = 32
+feed_sync_interval_hours = 6

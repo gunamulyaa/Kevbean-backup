@@ -16,3 +16,8 @@ Config.toml
 bmr_profile.json
 bmr-recover-*.ps1
 bmr-recover-*.sh
+
+# Local EDR runtime folders (quarantine vault & synced threat feeds)
+/quarantine
+/feeds
+*.qvault

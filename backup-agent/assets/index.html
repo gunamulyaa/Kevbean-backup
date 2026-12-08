@@ -67,8 +67,8 @@
 
   <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
 
-    <!-- Clean 3-Tab Navigation -->
-    <nav class="inline-flex items-center gap-1 bg-white border border-sage p-1 rounded-2xl shadow-sm">
+    <!-- Clean 4-Tab Navigation -->
+    <nav class="inline-flex flex-wrap items-center gap-1 bg-white border border-sage p-1 rounded-2xl shadow-sm">
       <button
         id="nav-tab-backup"
         onclick="switchMainTab('backup')"
@@ -89,6 +89,14 @@
         class="px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
       >
         Schedule &amp; App
+      </button>
+      <button
+        id="nav-tab-security"
+        onclick="switchMainTab('security')"
+        class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
+      >
+        <span>Security &amp; EDR</span>
+        <span id="nav-edr-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">0</span>
       </button>
     </nav>
 
@@ -749,6 +757,227 @@
         </details>
       </section>
     </div>
+
+    <!-- ====================================================================== -->
+    <!-- TAB 4: SECURITY & EDR                                                  -->
+    <!-- ====================================================================== -->
+    <div id="view-security" class="hidden space-y-5">
+      <!-- Protection Status & Quick Actions -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-forest">Security &amp; EDR Console</h2>
+              <span id="edr-status-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">
+                <span id="edr-status-dot" class="h-1.5 w-1.5 rounded-full bg-olive"></span>
+                <span id="edr-status-text">Protected</span>
+              </span>
+              <span id="edr-rules-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-canvas border border-sage text-forest/75">0 YARA rules · 0 IOC hashes</span>
+            </div>
+            <p id="edr-last-scan-text" class="text-xs text-forest/65">Real-time AV/YARA, process monitor, port audit &amp; CVE/IOC scanner (auto-defers during active backup)</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-edr-scan-full"
+              onclick="triggerEdrScan('full')"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50"
+            >
+              Scan Now
+            </button>
+            <button
+              id="btn-edr-scan-vulns"
+              onclick="triggerEdrScan('ports_and_vulns')"
+              class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sage/70 hover:bg-sage text-forest transition disabled:opacity-50"
+            >
+              Ports &amp; CVE
+            </button>
+            <button
+              id="btn-edr-sync-feeds"
+              onclick="triggerEdrScan('sync')"
+              class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage text-forest border border-sage transition disabled:opacity-50"
+            >
+              Sync Feeds
+            </button>
+            <button
+              onclick="refreshAllEdr()"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 text-forest/80 border border-sage transition"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- Threat Intelligence Feed Sync Strip -->
+        <div id="edr-feeds-strip" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-sage/70">
+          <div class="rounded-xl bg-canvas border border-sage px-3.5 py-2.5 text-xs text-forest/70">
+            Loading threat intelligence feed status...
+          </div>
+        </div>
+
+        <details class="rounded-xl bg-canvas border border-sage px-4 py-2.5 text-xs">
+          <summary class="cursor-pointer font-semibold text-forest/75 hover:text-forest select-none flex items-center justify-between">
+            <span>Shared Exclusions (Backup Repo, Quarantine &amp; Official Backup Processes Protected)</span>
+            <span class="text-olive">View ▾</span>
+          </summary>
+          <div id="edr-exclusions-list" class="mt-2 pt-2 border-t border-sage font-mono text-[11px] text-forest/75 space-y-1 break-all">
+            Loading...
+          </div>
+        </details>
+      </section>
+
+      <!-- 4 Security KPI Cards -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white border border-sage p-4 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Security Events</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="edr-kpi-events" class="text-2xl font-bold text-forest font-mono">0</span>
+            <span id="edr-kpi-crit" class="text-[11px] font-semibold text-red-700">0 crit/high</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-sage p-4 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Quarantine Vault</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="edr-kpi-quarantine" class="text-2xl font-bold text-amber-700 font-mono">0</span>
+            <span class="text-[11px] text-forest/60">active isolated</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-sage p-4 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">CVE &amp; IOC Findings</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="edr-kpi-cve-ioc" class="text-2xl font-bold text-olive font-mono">0</span>
+            <span id="edr-kpi-cve-ioc-sub" class="text-[11px] text-forest/60">0 CVE · 0 IOC</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-sage p-4 shadow-sm">
+          <div class="text-xs font-medium text-forest/65">Listening Ports</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span id="edr-kpi-ports" class="text-2xl font-bold text-forest font-mono">0</span>
+            <span class="text-[11px] text-forest/60">TCP / UDP</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security Events Table -->
+      <section class="rounded-2xl bg-white border border-sage shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sage flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Security Events</h3>
+            <p class="text-xs text-forest/60">Real-time AV/YARA detections, ransomware heuristics &amp; suspicious process alerts</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="edr-event-severity" class="text-xs text-forest/70 font-medium">Severity:</label>
+            <select
+              id="edr-event-severity"
+              onchange="loadEdrEvents()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas border border-sage text-forest focus:outline-none focus:border-olive"
+            >
+              <option value="ALL">All</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+              <option value="INFO">Info</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-sage/70 text-xs">
+            <thead class="bg-canvas text-[11px] uppercase tracking-wider text-forest/65">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold">Time</th>
+                <th class="px-4 py-3 text-left font-semibold">Severity</th>
+                <th class="px-4 py-3 text-left font-semibold">Type</th>
+                <th class="px-4 py-3 text-left font-semibold">Title</th>
+                <th class="px-4 py-3 text-left font-semibold">Action</th>
+                <th class="px-4 py-3 text-right font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody id="edr-events-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="6" class="px-4 py-6 text-center text-forest/50">No security events recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Quarantine Manager Table -->
+      <section class="rounded-2xl bg-white border border-sage shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sage flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Quarantine Manager</h3>
+            <p class="text-xs text-forest/60">Isolated threat files (.qvault) — restore false positives or delete permanently</p>
+          </div>
+          <button
+            onclick="loadEdrQuarantine()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/60 hover:bg-sage text-forest transition"
+          >
+            Refresh
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-sage/70 text-xs">
+            <thead class="bg-canvas text-[11px] uppercase tracking-wider text-forest/65">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold">Time</th>
+                <th class="px-4 py-3 text-left font-semibold">Original Path</th>
+                <th class="px-4 py-3 text-left font-semibold">Detection Rule</th>
+                <th class="px-4 py-3 text-left font-semibold">SHA-256</th>
+                <th class="px-4 py-3 text-left font-semibold">Status</th>
+                <th class="px-4 py-3 text-right font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="edr-quarantine-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="6" class="px-4 py-6 text-center text-forest/50">Quarantine vault is clean.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Vulnerabilities, IOC & Open Ports -->
+      <section class="rounded-2xl bg-white border border-sage shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-sage flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Vulnerabilities, IOC &amp; Open Ports</h3>
+            <p class="text-xs text-forest/60">Installed app CVE audit, IOC indicators &amp; active TCP/UDP listening sockets</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1 bg-canvas border border-sage p-0.5 rounded-xl text-xs">
+              <button id="vuln-cat-ALL" onclick="setVulnCategory('ALL')" class="px-3 py-1 rounded-lg font-semibold bg-olive text-white">All</button>
+              <button id="vuln-cat-CVE" onclick="setVulnCategory('CVE')" class="px-3 py-1 rounded-lg font-semibold text-forest/75 hover:bg-sage/60">CVE</button>
+              <button id="vuln-cat-IOC" onclick="setVulnCategory('IOC')" class="px-3 py-1 rounded-lg font-semibold text-forest/75 hover:bg-sage/60">IOC</button>
+              <button id="vuln-cat-PORT" onclick="setVulnCategory('PORT')" class="px-3 py-1 rounded-lg font-semibold text-forest/75 hover:bg-sage/60">Open Ports</button>
+            </div>
+            <select
+              id="edr-vuln-severity"
+              onchange="loadEdrVulns()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas border border-sage text-forest focus:outline-none focus:border-olive"
+            >
+              <option value="ALL">All Severity</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-sage/70 text-xs">
+            <thead class="bg-canvas text-[11px] uppercase tracking-wider text-forest/65">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold">Category</th>
+                <th class="px-4 py-3 text-left font-semibold">Severity</th>
+                <th class="px-4 py-3 text-left font-semibold">Identifier</th>
+                <th class="px-4 py-3 text-left font-semibold">Target / Process</th>
+                <th class="px-4 py-3 text-left font-semibold">Description</th>
+              </tr>
+            </thead>
+            <tbody id="edr-vulns-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="5" class="px-4 py-6 text-center text-forest/50">Run a scan to populate CVE, IOC, and listening port findings.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Clean Detail Modal -->
@@ -776,6 +1005,10 @@
     let lastGeneratedKit = null;
     let restoreTabInitialized = false;
     let scheduleTabInitialized = false;
+    let securityTabInitialized = false;
+    let edrEventsCache = [];
+    let edrVulnCategory = 'ALL';
+    let edrWasScanning = false;
     let multiDailyTimes = ['08:00', '14:00', '20:00'];
 
     function formatBytes(bytes) {
@@ -839,14 +1072,16 @@
         backup: document.getElementById('view-backup'),
         restore: document.getElementById('view-restore'),
         schedule: document.getElementById('view-schedule'),
+        security: document.getElementById('view-security'),
       };
       const btns = {
         backup: document.getElementById('nav-tab-backup'),
         restore: document.getElementById('nav-tab-restore'),
         schedule: document.getElementById('nav-tab-schedule'),
+        security: document.getElementById('nav-tab-security'),
       };
-      const activeCls = 'px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
-      const inactiveCls = 'px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
+      const activeCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
+      const inactiveCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
 
       Object.keys(views).forEach(k => {
         views[k].classList.toggle('hidden', k !== tab);
@@ -865,6 +1100,10 @@
         loadScheduleConfig();
         loadServiceStatus();
         loadDownloadInfo();
+      }
+      if (tab === 'security') {
+        securityTabInitialized = true;
+        refreshAllEdr();
       }
     }
 
@@ -1533,10 +1772,314 @@
       }
     }
 
+    // =========================================================================
+    // Security & EDR Console
+    // =========================================================================
+
+    function severityPillHtml(sev) {
+      const s = (sev || 'INFO').toUpperCase();
+      const map = {
+        CRITICAL: 'bg-red-100 text-red-800 border-red-200',
+        HIGH: 'bg-orange-100 text-orange-800 border-orange-200',
+        MEDIUM: 'bg-amber-100 text-amber-800 border-amber-200',
+        LOW: 'bg-sage/70 text-forest border-mint/50',
+        INFO: 'bg-canvas text-forest/75 border-sage',
+      };
+      return `<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${map[s] || map.INFO}">${escapeHtml(s)}</span>`;
+    }
+
+    function feedStatusBadgeHtml(status) {
+      const s = (status || 'UNKNOWN').toUpperCase();
+      if (s === 'ONLINE_SYNCED') {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sage text-forest">Online Synced</span>`;
+      }
+      if (s === 'OFFLINE_FALLBACK') {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900">Offline Fallback</span>`;
+      }
+      if (s === 'DEFERRED_BACKUP_ACTIVE') {
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900">Deferred (Backup)</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-canvas border border-sage text-forest/80">${escapeHtml(s)}</span>`;
+    }
+
+    async function loadEdrSummary() {
+      try {
+        const res = await fetch('/api/edr/summary', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const counts = data.counts || {};
+        const scan = data.scan_status || {};
+
+        // Update nav badge
+        const alertCount = (counts.critical_high_events || 0) + (counts.quarantined_active || 0);
+        const navBadge = document.getElementById('nav-edr-badge');
+        if (alertCount > 0) {
+          navBadge.textContent = alertCount > 99 ? '99+' : String(alertCount);
+          navBadge.classList.remove('hidden');
+        } else {
+          navBadge.classList.add('hidden');
+        }
+
+        // KPI cards
+        document.getElementById('edr-kpi-events').textContent = counts.total_events ?? 0;
+        document.getElementById('edr-kpi-crit').textContent = `${counts.critical_high_events ?? 0} crit/high`;
+        document.getElementById('edr-kpi-quarantine').textContent = counts.quarantined_active ?? 0;
+        const cveCnt = counts.cve_findings ?? 0;
+        const iocCnt = counts.ioc_findings ?? 0;
+        document.getElementById('edr-kpi-cve-ioc').textContent = cveCnt + iocCnt;
+        document.getElementById('edr-kpi-cve-ioc-sub').textContent = `${cveCnt} CVE · ${iocCnt} IOC`;
+        document.getElementById('edr-kpi-ports').textContent = counts.open_ports ?? 0;
+
+        // Status pill & scan buttons
+        const pill = document.getElementById('edr-status-pill');
+        const dot = document.getElementById('edr-status-dot');
+        const text = document.getElementById('edr-status-text');
+        const isScanning = Boolean(scan.scanning);
+        const isBackup = Boolean(data.backup_active);
+
+        if (!data.enabled) {
+          pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-canvas border border-sage text-forest/70';
+          dot.className = 'h-1.5 w-1.5 rounded-full bg-forest/40';
+          text.textContent = 'Disabled';
+        } else if (isBackup) {
+          pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900';
+          dot.className = 'h-1.5 w-1.5 rounded-full bg-amber-600';
+          text.textContent = 'Deferred (Backup Active)';
+        } else if (isScanning) {
+          pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-olive text-white';
+          dot.className = 'h-1.5 w-1.5 rounded-full bg-sage animate-ping';
+          text.textContent = `Scanning (${scan.active_mode || 'full'})...`;
+        } else {
+          pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest';
+          dot.className = 'h-1.5 w-1.5 rounded-full bg-olive';
+          text.textContent = 'Protected';
+        }
+
+        ['btn-edr-scan-full', 'btn-edr-scan-vulns', 'btn-edr-sync-feeds'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = isScanning || isBackup;
+        });
+
+        document.getElementById('edr-rules-pill').textContent =
+          `${data.rules_loaded ?? 0} YARA rule(s) · ${data.ioc_hashes_loaded ?? 0} IOC hash(es)`;
+
+        const lastScanEl = document.getElementById('edr-last-scan-text');
+        if (scan.last_scan_time) {
+          lastScanEl.textContent = `Last scan: ${formatDateTime(scan.last_scan_time)} — ${scan.last_scan_summary || 'OK'}`;
+        }
+
+        // Feeds strip
+        const feedsEl = document.getElementById('edr-feeds-strip');
+        const feeds = Array.isArray(data.feeds) ? data.feeds : [];
+        if (feeds.length === 0) {
+          feedsEl.innerHTML = `<div class="rounded-xl bg-canvas border border-sage px-3.5 py-2.5 text-xs text-forest/65 sm:col-span-2">Threat feeds not initialized yet. Click <strong>Sync Feeds</strong> to refresh.</div>`;
+        } else {
+          feedsEl.innerHTML = feeds.map(f => `
+            <div class="rounded-xl bg-canvas border border-sage px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-semibold text-forest font-mono">${escapeHtml(f.feed_name)}</div>
+                <div class="text-[11px] text-forest/65">${f.record_count} records · Updated ${escapeHtml(formatDateTime(f.last_updated))}</div>
+              </div>
+              ${feedStatusBadgeHtml(f.status)}
+            </div>
+          `).join('');
+        }
+
+        // Exclusions preview
+        const exclEl = document.getElementById('edr-exclusions-list');
+        const dirs = Array.isArray(data.excluded_directories) ? data.excluded_directories : [];
+        exclEl.innerHTML = dirs.length
+          ? dirs.map(d => `<div>• ${escapeHtml(d)}</div>`).join('') + `<div class="text-olive pt-1">Trusted backup processes: restic, kevbean-backup, vssvc.exe</div>`
+          : 'No excluded directories reported.';
+
+        // Auto-refresh tables right when a background scan completes
+        if (edrWasScanning && !isScanning && securityTabInitialized) {
+          loadEdrEvents();
+          loadEdrQuarantine();
+          loadEdrVulns();
+        }
+        edrWasScanning = isScanning;
+      } catch {}
+    }
+
+    async function loadEdrEvents() {
+      const sev = document.getElementById('edr-event-severity')?.value || 'ALL';
+      const tbody = document.getElementById('edr-events-tbody');
+      try {
+        const res = await fetch(`/api/edr/events?severity=${encodeURIComponent(sev)}&limit=100`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const events = await res.json();
+        edrEventsCache = Array.isArray(events) ? events : [];
+        if (edrEventsCache.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-forest/50">No security events for severity "${escapeHtml(sev)}".</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = edrEventsCache.map((ev, idx) => `
+          <tr class="hover:bg-canvas/70">
+            <td class="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-forest/75">${escapeHtml(formatDateTime(ev.timestamp))}</td>
+            <td class="px-4 py-3 whitespace-nowrap">${severityPillHtml(ev.severity)}</td>
+            <td class="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-forest/80">${escapeHtml(ev.event_type)}</td>
+            <td class="px-4 py-3 text-forest font-medium max-w-xs truncate" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sage/60 text-forest">${escapeHtml(ev.action_taken)}</span>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button onclick="openEdrEventDetail(${idx})" class="px-2.5 py-1 rounded-lg bg-canvas hover:bg-sage border border-sage text-forest font-semibold transition">JSON</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch {}
+    }
+
+    function openEdrEventDetail(idx) {
+      const ev = edrEventsCache[idx];
+      if (!ev) return;
+      let pretty = ev.details_json || '{}';
+      try { pretty = JSON.stringify(JSON.parse(pretty), null, 2); } catch {}
+      document.getElementById('modal-title').textContent = `Security Event #${ev.id} — ${ev.event_type}`;
+      document.getElementById('modal-body').textContent = `${ev.title}\nSeverity: ${ev.severity} | Action: ${ev.action_taken}\nTime: ${ev.timestamp}\n\n${pretty}`;
+      document.getElementById('error-modal').classList.remove('hidden');
+    }
+
+    async function loadEdrQuarantine() {
+      const tbody = document.getElementById('edr-quarantine-tbody');
+      try {
+        const res = await fetch('/api/edr/quarantine', { cache: 'no-store' });
+        if (!res.ok) return;
+        const items = await res.json();
+        if (!Array.isArray(items) || items.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-6 text-center text-forest/50">Quarantine vault is clean.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = items.map(item => {
+          const isActive = (item.status || '').toUpperCase() === 'QUARANTINED';
+          const statusCls = isActive
+            ? 'bg-amber-100 text-amber-900'
+            : (item.status === 'RESTORED' ? 'bg-sage text-forest' : 'bg-canvas text-forest/60 border border-sage');
+          const shortHash = item.sha256 ? `${item.sha256.slice(0, 14)}…` : '—';
+          return `
+            <tr class="hover:bg-canvas/70">
+              <td class="px-4 py-3 whitespace-nowrap font-mono text-[11px] text-forest/75">${escapeHtml(formatDateTime(item.timestamp))}</td>
+              <td class="px-4 py-3 font-mono text-[11px] text-forest max-w-xs truncate" title="${escapeHtml(item.original_path)}">${escapeHtml(item.original_path)}</td>
+              <td class="px-4 py-3 font-semibold text-red-800">${escapeHtml(item.detection_rule)}</td>
+              <td class="px-4 py-3 font-mono text-[11px] text-forest/70" title="${escapeHtml(item.sha256)}">${escapeHtml(shortHash)}</td>
+              <td class="px-4 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusCls}">${escapeHtml(item.status)}</span></td>
+              <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                ${isActive ? `
+                  <button onclick="restoreQuarantineItem(${item.id})" class="px-2.5 py-1 rounded-lg bg-olive hover:bg-forest text-white font-semibold transition">Restore</button>
+                  <button onclick="deleteQuarantineItem(${item.id})" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition">Delete</button>
+                ` : `<span class="text-forest/40">—</span>`}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch {}
+    }
+
+    async function restoreQuarantineItem(id) {
+      if (!confirm(`Restore quarantined file #${id} back to its original location?`)) return;
+      try {
+        const res = await fetch(`/api/edr/quarantine/${id}/restore`, { method: 'POST' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || `Quarantine #${id} restored.`, 'success');
+          refreshAllEdr();
+        } else {
+          showToast(payload.error || 'Failed to restore quarantined item.', 'error');
+        }
+      } catch {
+        showToast('Network error restoring quarantined item.', 'error');
+      }
+    }
+
+    async function deleteQuarantineItem(id) {
+      if (!confirm(`Permanently delete quarantined file #${id}? This cannot be undone.`)) return;
+      try {
+        const res = await fetch(`/api/edr/quarantine/${id}`, { method: 'DELETE' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || `Quarantine #${id} deleted.`, 'success');
+          refreshAllEdr();
+        } else {
+          showToast(payload.error || 'Failed to delete quarantined item.', 'error');
+        }
+      } catch {
+        showToast('Network error deleting quarantined item.', 'error');
+      }
+    }
+
+    function setVulnCategory(cat) {
+      edrVulnCategory = cat;
+      ['ALL', 'CVE', 'IOC', 'PORT'].forEach(k => {
+        const btn = document.getElementById(`vuln-cat-${k}`);
+        if (!btn) return;
+        btn.className = k === cat
+          ? 'px-3 py-1 rounded-lg font-semibold bg-olive text-white'
+          : 'px-3 py-1 rounded-lg font-semibold text-forest/75 hover:bg-sage/60';
+      });
+      loadEdrVulns();
+    }
+
+    async function loadEdrVulns() {
+      const sev = document.getElementById('edr-vuln-severity')?.value || 'ALL';
+      const tbody = document.getElementById('edr-vulns-tbody');
+      try {
+        const url = `/api/edr/vulns?category=${encodeURIComponent(edrVulnCategory)}&severity=${encodeURIComponent(sev)}&limit=200`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const findings = Array.isArray(data.findings) ? data.findings : [];
+        if (findings.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-forest/50">No findings for ${escapeHtml(edrVulnCategory)} / ${escapeHtml(sev)}.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = findings.map(f => `
+          <tr class="hover:bg-canvas/70">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-forest/10 text-forest font-mono">${escapeHtml(f.category)}</span>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap">${severityPillHtml(f.severity)}</td>
+            <td class="px-4 py-3 whitespace-nowrap font-mono text-[11px] font-semibold text-olive">${escapeHtml(f.identifier)}</td>
+            <td class="px-4 py-3 font-medium text-forest max-w-[220px] truncate" title="${escapeHtml(f.target_name)}">${escapeHtml(f.target_name)}</td>
+            <td class="px-4 py-3 text-forest/75 max-w-md">${escapeHtml(f.description)}</td>
+          </tr>
+        `).join('');
+      } catch {}
+    }
+
+    async function triggerEdrScan(mode) {
+      try {
+        const res = await fetch('/api/edr/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || `Security scan (${mode}) started.`, 'info');
+          edrWasScanning = true;
+          await loadEdrSummary();
+        } else {
+          showToast(payload.message || payload.error || 'Cannot start scan.', res.status === 409 ? 'warning' : 'error');
+        }
+      } catch {
+        showToast('Cannot reach agent to trigger security scan.', 'error');
+      }
+    }
+
+    function refreshAllEdr() {
+      loadEdrSummary();
+      loadEdrEvents();
+      loadEdrQuarantine();
+      loadEdrVulns();
+    }
+
     fetchStatus();
     fetchHistory();
+    loadEdrSummary();
     setInterval(fetchStatus, 1000);
     setInterval(fetchHistory, 10000);
+    setInterval(loadEdrSummary, 5000);
   </script>
 </body>
 </html>

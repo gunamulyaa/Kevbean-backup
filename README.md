@@ -1,17 +1,27 @@
-# Local Backup Agent (`Dummy project`)
+# Kevbean Backup & Endpoint Security (EDR) Agent
 
-A lightweight, cross-platform **Rust** backup & restore agent and local monitoring dashboard built on top of **[Restic](https://restic.net/)**.
+A lightweight, cross-platform **Rust** backup, restore, and **Endpoint Detection & Response (EDR)** agent with a single-binary local Web Dashboard (`http://127.0.0.1:8080`), built on top of **[Restic](https://restic.net/)**, **[YARA-X](https://virustotal.github.io/yara-x/)**, and **SQLite**.
 
-It runs encrypted, compressed backups with real-time progress, supports **File/Folder**, **Volume**, and **BMR (Bare-Metal Recovery)** restores, stores job history in **SQLite**, runs automatically on a schedule or as a native OS background service, and serves a single-binary **Web Dashboard** at `http://127.0.0.1:8080`.
+It combines encrypted Restic backups (File/Folder, Volume, and BMR restores) with fault-isolated real-time antivirus/YARA protection, quarantine management, listening port auditing, local CVE & IOC vulnerability scanning, and automatic Threat Intelligence syncing—all running safely alongside backup workloads with zero interference.
 
-<img width="497" height="369" alt="image" src="https://github.com/user-attachments/assets/f250214e-90f1-406b-8376-0c1393ea8162" />
-<img width="495" height="305" alt="image" src="https://github.com/user-attachments/assets/52d4b397-7439-4ac9-8c57-a9ee08bebc7a" />
-<img width="494" height="468" alt="image" src="https://github.com/user-attachments/assets/eead9cbe-4ba1-4f66-9829-51e53741071d" />
+---
+
+## Dashboard Screenshots
+
+### Backup & History Dashboard
+![Kevbean Backup Dashboard](docs/screenshots/dashboard-backup.png)
+
+### Security & EDR Console (Real-Time Monitor, Threat Feeds & Alerts)
+![Security and EDR Console](docs/screenshots/dashboard-edr.png)
+
+### Vulnerabilities (CVE), IOC & Listening Ports Audit
+![Vulnerabilities IOC and Open Ports](docs/screenshots/dashboard-edr-vulns.png)
 
 ---
 
 ## Features
 
+### Backup & Restore
 - **Smart Restic Backups**:
   - Uses Restic compression (`--compression max` / `auto` / `off`), cache exclusions (`--exclude-caches`), and Windows cloud-file skipping (`--exclude-cloud-files` for OneDrive placeholders).
   - Checks external target drives (e.g. `F:/restic-repo`) before running and automatically runs `restic init` if the drive is mounted but uninitialized.
@@ -23,7 +33,24 @@ It runs encrypted, compressed backups with real-time progress, supports **File/F
   - **BMR (Bare-Metal Recovery)**: Capture host OS/disk layout (`bmr_profile.json`) and generate downloadable WinPE PowerShell or Linux Live Bash recovery scripts.
 - **Automatic Scheduler**: Supports **Daily**, **Multiple Times / Day** (fixed times or interval hours), and **Weekly** schedules with live hot-reload from the UI.
 - **Native Background Service**: Runs natively as a **Windows Service** (`KevbeanBackupAgent` under `LocalSystem` with auto-restart) or **Linux `systemd`** service, with dynamic `--config` and `--db-path` support.
-- **Single-Binary Web Dashboard**: Embedded clean green UI (`rust-embed` + `axum`) with custom `kevbean` icon & favicon—no Node.js required.
+
+### Security & EDR (Fault-Isolated)
+- **Real-Time File & Process Monitor**:
+  - Watches configured directories (`notify`) for mass file-modification bursts (ransomware heuristics) and scans created/modified files in real time.
+  - Monitors running processes & command lines (`sysinfo`) for suspicious shadow-copy/backup tampering (`vssadmin delete shadows`, `wmic shadowcopy delete`, `wbadmin`, `bcdedit`) and encoded LOLBin executions.
+- **Antivirus Engine (`yara-x` + SHA-256)**:
+  - Compiles all `.yar` / `.yara` rules from `rules/` using pure-Rust `yara-x` (includes a safe `rules/eicar_test.yar` test rule) and cross-checks file SHA-256 hashes against synced IOC feeds.
+- **Quarantine Manager**:
+  - Automatically isolates detected threats into `quarantine/*.qvault`, records metadata in SQLite `quarantine_vault`, and supports **Restore** (with temporary watcher grace window) or **Permanent Delete** from the dashboard.
+- **Port & Network Audit**:
+  - Inspects active listening TCP/UDP sockets (`netstat2`) mapped to owning PID & process name, flagging exposed high-risk ports (`445`, `135`, `3389`, etc.).
+- **Local CVE & IOC Scanner**:
+  - Inventories installed applications (Windows Uninstall Registry / Linux `dpkg` & `rpm`) and matches against cached CVE catalogs and IOC indicators.
+- **Threat Intelligence Feeds (with Offline Fallback)**:
+  - Periodically syncs CVE (CISA KEV) and IOC hash feeds into `feeds/` (`reqwest`), falling back gracefully to bundled local cache whenever offline.
+- **Shared Exclusions & Concurrency Guard**:
+  - Automatically excludes the Restic backup repository, `quarantine/`, `rules/`, `feeds/`, SQLite database, `config.toml`, and official backup processes (`restic.exe`, `kevbean-backup.exe`, `vssvc.exe`) so EDR never interferes with backups.
+  - Heavy EDR scans and feed syncs automatically defer while a backup job is actively running.
 
 ---
 
@@ -37,7 +64,7 @@ It runs encrypted, compressed backups with real-time progress, supports **File/F
 
 ### 2. Configure
 
-Copy the example config and edit your repository path, password, and source folders:
+Copy the example config and edit your repository path, password, source folders, and optional `[security]` settings:
 
 ```powershell
 cd backup-agent
@@ -62,9 +89,21 @@ compression = "max"
 enabled = false
 mode = "daily"
 time = "02:00"
+
+[security]
+enabled = true
+watch_paths = []                 # Defaults to [backup].sources when empty
+excluded_paths = []              # Backup repo, quarantine, rules, feeds & DB are always auto-excluded
+trusted_processes = []           # restic & kevbean-backup are always trusted
+rules_dir = "rules"
+quarantine_dir = "quarantine"
+feeds_dir = "feeds"
+auto_quarantine = true
+max_scan_file_mb = 32
+feed_sync_interval_hours = 24
 ```
 
-> Never commit your real `config.toml`, passwords, or `backup_history.db` to Git (they are ignored by `.gitignore`).
+> **Security Note:** Never commit your real `config.toml`, passwords, `backup_history.db*`, `quarantine/`, or `feeds/` to Git (all are excluded by `backup-agent/.gitignore`).
 
 ### 3. Build & Run
 
@@ -82,7 +121,21 @@ Optional CLI flags:
 .\kevbean-backup.exe --config "C:\ProgramData\KevbeanBackupAgent\config.toml" --db-path "C:\ProgramData\KevbeanBackupAgent\backup_history.db"
 ```
 
-### 4. Install as Background Service (Portable)
+### 4. Safe Antivirus & Quarantine Test
+
+You can safely verify real-time YARA detection and quarantine inside any watched folder using PowerShell string concatenation:
+
+```powershell
+# Safe local test marker (works even when Windows Defender is enabled)
+Set-Content -Path "$env:USERPROFILE\edr_safe_test.txt" -Value ("KEVBEAN-SAFE" + "-AV-TEST-FILE")
+
+# Standard EICAR test string (may also be intercepted by host OS antivirus)
+Set-Content -Path "$env:USERPROFILE\eicar_test.txt" -Value ("X5O!P%@AP[4\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")
+```
+
+Open the **Security & EDR** tab to view the alert under **Security Events** and restore or permanently delete the isolated file under **Quarantine Manager**.
+
+### 5. Install as Background Service (Portable)
 
 - **Windows (PowerShell as Administrator)**:
   ```powershell
@@ -97,32 +150,65 @@ Optional CLI flags:
 
 ---
 
+## HTTP API Overview
+
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/api/status` | `GET` | Agent backup/restore live status & configuration flags |
+| `/api/backup` | `POST` | Trigger manual Restic backup |
+| `/api/history` | `GET` | Recent backup job history (SQLite) |
+| `/api/snapshots` | `GET` | List Restic snapshots |
+| `/api/restore/*` | `GET/POST` | File/Folder, Volume, and BMR restore endpoints |
+| `/api/edr/summary` | `GET` | EDR status, alert counts, threat feeds metadata, shared exclusions |
+| `/api/edr/events` | `GET` | Security events timeline (`?severity=CRITICAL\|HIGH\|MEDIUM\|LOW\|INFO&limit=N`) |
+| `/api/edr/quarantine` | `GET` | List quarantined items |
+| `/api/edr/quarantine/:id/restore` | `POST` | Restore quarantined item to original path |
+| `/api/edr/quarantine/:id/delete` | `POST` | Permanently delete quarantined `.qvault` file |
+| `/api/edr/vulns` | `GET` | Vulnerability, IOC & listening port findings (`?category=CVE\|IOC\|PORT&severity=...`) |
+| `/api/edr/scan` | `POST` | Trigger manual EDR scan (`mode`: `full`, `av`, `ports`, `vulns`, `ports_and_vulns`, `sync`) |
+| `/api/edr/feeds/sync` | `POST` | Trigger Threat Intelligence feed sync (with offline fallback) |
+
+---
+
 ## Project Structure
 
 ```text
 Kevbean-backup/
 ├── README.md
+├── docs/
+│   └── screenshots/                     # Dashboard & Security EDR screenshots
 └── backup-agent/
     ├── assets/
-    │   ├── index.html                   # Embedded Web Dashboard UI
+    │   ├── index.html                   # Embedded Web Dashboard UI (Backup, Restore, Schedule, Security & EDR)
     │   ├── favicon.png                  # Browser tab icon
     │   ├── kevbean.ico                  # Embedded Windows .exe & installer icon
     │   └── kevbean.png                  # App brand logo
+    ├── rules/
+    │   └── eicar_test.yar               # Safe YARA verification rules (EICAR + local test marker)
     ├── installer/
     │   ├── install-kevbean-service.ps1  # Portable Windows Service installer ($PSScriptRoot)
     │   ├── KevbeanBackupAgent.iss       # Inno Setup 6 Windows installer script
     │   └── install-linux.sh             # Linux systemd installer script
     ├── src/
-    │   ├── main.rs                      # CLI flags, service/interactive runtime
-    │   ├── config.rs                    # config.toml loader, saver & path resolution
+    │   ├── main.rs                      # CLI flags, service/interactive runtime & fault-isolated EDR startup
+    │   ├── config.rs                    # config.toml loader, saver & [security] path resolution
     │   ├── backup.rs                    # Async Restic runner, VSS, compression & auto-init
     │   ├── restore.rs                   # Snapshot browser, File/Volume/BMR restore engine
     │   ├── scheduler.rs                 # Automatic local-time backup scheduler
     │   ├── service.rs                   # Native Windows Service & Linux systemd manager
-    │   ├── db.rs                        # SQLite history (backup_jobs & restore_jobs)
-    │   └── web.rs                       # Axum HTTP API & embedded assets
+    │   ├── db.rs                        # SQLite schema (backup/restore + EDR/quarantine/vuln/feeds tables)
+    │   ├── web.rs                       # Axum HTTP API (Backup, Restore & /api/edr/*) + embedded assets
+    │   └── edr/
+    │       ├── mod.rs                   # EdrRuntime coordinator, concurrency guard & scan runner
+    │       ├── exclusions.rs            # SharedExclusions (backup repo, vault, DB, trusted processes)
+    │       ├── av.rs                    # YARA-X & SHA-256 antivirus scanner
+    │       ├── quarantine.rs            # .qvault isolation, restore & permanent delete manager
+    │       ├── monitor.rs               # Real-time file watcher, ransomware burst & process monitor
+    │       ├── network.rs               # Listening TCP/UDP port & owning PID audit
+    │       ├── vuln.rs                  # Installed software inventory + CVE & IOC matcher
+    │       └── feeds.rs                 # Online Threat Intelligence sync worker + offline local cache
     ├── build.rs                         # Embeds assets/kevbean.ico on Windows
     ├── build-installer.ps1 / .bat       # Release build + dist/ & Setup .exe packager
-    ├── config.example.toml              # Safe sample configuration (F:/restic-repo)
+    ├── config.example.toml              # Safe sample configuration (F:/restic-repo + [security])
     └── Cargo.toml
 ```

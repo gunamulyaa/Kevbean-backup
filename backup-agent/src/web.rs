@@ -1,13 +1,14 @@
 use crate::backup;
 use crate::config::{Config, ScheduleConfig};
 use crate::db::Database;
+use crate::edr::EdrRuntime;
 use crate::restore::{self, BmrKitRequest, RestoreRequest};
 use crate::scheduler;
 use crate::service;
 use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::{Local, Utc};
 use rust_embed::RustEmbed;
@@ -85,6 +86,7 @@ pub struct AppState {
     pub schedule_revision: u64,
     pub next_scheduled_run: Option<String>,
     pub last_scheduled_run: Option<String>,
+    pub edr: Option<Arc<EdrRuntime>>,
 }
 
 impl AppState {
@@ -122,6 +124,7 @@ impl AppState {
             schedule_revision: 0,
             next_scheduled_run: initial_next,
             last_scheduled_run: None,
+            edr: None,
         }
     }
 
@@ -209,6 +212,20 @@ pub fn create_router(state: SharedState) -> Router {
         .route("/api/bmr/profile", get(bmr_profile_handler))
         .route("/api/bmr/capture", post(bmr_capture_handler))
         .route("/api/bmr/recovery-kit", post(bmr_recovery_kit_handler))
+        // Integrated Security, EDR, Antivirus, Quarantine & Vulnerability Scanner API
+        .route("/api/edr/summary", get(edr_summary_handler))
+        .route("/api/edr/events", get(edr_events_handler))
+        .route("/api/edr/quarantine", get(edr_quarantine_list_handler))
+        .route(
+            "/api/edr/quarantine/:id/restore",
+            post(edr_quarantine_restore_handler),
+        )
+        .route(
+            "/api/edr/quarantine/:id",
+            delete(edr_quarantine_delete_handler),
+        )
+        .route("/api/edr/vulns", get(edr_vulns_handler))
+        .route("/api/edr/scan", post(edr_scan_handler))
         .with_state(state)
 }
 
@@ -964,4 +981,347 @@ async fn bmr_recovery_kit_handler(
         )
             .into_response(),
     }
+}
+
+// ============================================================================
+// Security, EDR, Antivirus, Quarantine & Vulnerability API Handlers
+// ============================================================================
+
+#[derive(Debug, Deserialize)]
+struct EdrEventsQuery {
+    severity: Option<String>,
+    limit: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct EdrVulnsQuery {
+    category: Option<String>,
+    severity: Option<String>,
+    limit: Option<i64>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct EdrScanRequest {
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+async fn edr_summary_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let (db, edr_opt, backup_active, enabled) = {
+        let guard = state.lock().await;
+        let is_backup = guard.status == AgentStatus::Running
+            && guard.active_operation == Some(AgentOperation::Backup);
+        (
+            guard.db.clone(),
+            guard.edr.clone(),
+            is_backup,
+            guard.config.security.enabled,
+        )
+    };
+
+    let db_for_counts = db.clone();
+    let counts_res = tokio::task::spawn_blocking(move || {
+        let counts = db_for_counts.edr_summary_counts()?;
+        let feeds = db_for_counts.list_threat_feeds_meta()?;
+        Ok::<_, anyhow::Error>((counts, feeds))
+    })
+    .await;
+
+    let (counts, feeds) = match counts_res {
+        Ok(Ok(pair)) => pair,
+        Ok(Err(err)) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Gagal membaca ringkasan EDR: {err}") })),
+            )
+                .into_response();
+        }
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Internal task error: {err}") })),
+            )
+                .into_response();
+        }
+    };
+
+    let (scan_status, rules_loaded, ioc_hashes_loaded, auto_quarantine, excluded_dirs, watch_paths) =
+        if let Some(edr) = edr_opt {
+            let st = edr.scan_status.lock().await.clone();
+            let (rules_cnt, ioc_cnt) = {
+                let av = edr.av.read().await;
+                (av.loaded_rule_files(), av.ioc_hash_count())
+            };
+            let watch: Vec<String> = edr
+                .resolve_watch_paths()
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            (
+                Some(st),
+                rules_cnt,
+                ioc_cnt,
+                edr.config.security.auto_quarantine,
+                edr.exclusions.excluded_directories().to_vec(),
+                watch,
+            )
+        } else {
+            (None, 0, 0, false, Vec::new(), Vec::new())
+        };
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "enabled": enabled,
+            "backup_active": backup_active,
+            "scan_status": scan_status,
+            "counts": counts,
+            "rules_loaded": rules_loaded,
+            "ioc_hashes_loaded": ioc_hashes_loaded,
+            "auto_quarantine": auto_quarantine,
+            "excluded_directories": excluded_dirs,
+            "watch_paths": watch_paths,
+            "feeds": feeds,
+        })),
+    )
+        .into_response()
+}
+
+async fn edr_events_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<EdrEventsQuery>,
+) -> impl IntoResponse {
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+    let severity = query.severity;
+    let limit = query.limit.unwrap_or(100).clamp(1, 500);
+
+    match tokio::task::spawn_blocking(move || db.list_security_events(severity.as_deref(), limit))
+        .await
+    {
+        Ok(Ok(events)) => (StatusCode::OK, Json(json!(events))).into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca security_events: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn edr_quarantine_list_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+
+    match tokio::task::spawn_blocking(move || db.list_quarantine_items(200)).await {
+        Ok(Ok(items)) => (StatusCode::OK, Json(json!(items))).into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca quarantine_vault: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn edr_quarantine_restore_handler(
+    State(state): State<SharedState>,
+    AxumPath(id): AxumPath<i64>,
+) -> impl IntoResponse {
+    let (edr_opt, db) = {
+        let guard = state.lock().await;
+        (guard.edr.clone(), guard.db.clone())
+    };
+
+    let result = if let Some(edr) = edr_opt {
+        edr.restore_quarantined(id).await
+    } else {
+        tokio::task::spawn_blocking(move || crate::edr::quarantine::restore_quarantined_item(&db, id))
+            .await
+            .map_err(|e| anyhow::anyhow!("Internal task error: {e}"))
+            .and_then(|r| r)
+    };
+
+    match result {
+        Ok(item) => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "RESTORED",
+                "item": item,
+                "message": format!("File berhasil dikembalikan ke {}", item.original_path),
+            })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": format!("{err:#}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn edr_quarantine_delete_handler(
+    State(state): State<SharedState>,
+    AxumPath(id): AxumPath<i64>,
+) -> impl IntoResponse {
+    let (edr_opt, db) = {
+        let guard = state.lock().await;
+        (guard.edr.clone(), guard.db.clone())
+    };
+
+    let result = tokio::task::spawn_blocking(move || {
+        if let Some(edr) = edr_opt {
+            edr.delete_quarantined(id)
+        } else {
+            crate::edr::quarantine::delete_quarantined_item(&db, id)
+        }
+    })
+    .await;
+
+    match result {
+        Ok(Ok(item)) => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "DELETED",
+                "item": item,
+                "message": format!("File karantina #{id} dihapus permanen."),
+            })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": format!("{err:#}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn edr_vulns_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<EdrVulnsQuery>,
+) -> impl IntoResponse {
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+    let category = query.category;
+    let severity = query.severity;
+    let limit = query.limit.unwrap_or(200).clamp(1, 500);
+
+    match tokio::task::spawn_blocking(move || {
+        let findings = db.list_vuln_findings(category.as_deref(), severity.as_deref(), limit)?;
+        let feeds = db.list_threat_feeds_meta()?;
+        Ok::<_, anyhow::Error>((findings, feeds))
+    })
+    .await
+    {
+        Ok(Ok((findings, feeds))) => (
+            StatusCode::OK,
+            Json(json!({
+                "findings": findings,
+                "feeds": feeds,
+            })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca vuln_findings: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn edr_scan_handler(
+    State(state): State<SharedState>,
+    payload: Option<Json<EdrScanRequest>>,
+) -> impl IntoResponse {
+    let (edr_opt, backup_active) = {
+        let guard = state.lock().await;
+        let is_backup = guard.status == AgentStatus::Running
+            && guard.active_operation == Some(AgentOperation::Backup);
+        (guard.edr.clone(), is_backup)
+    };
+
+    let Some(edr) = edr_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "error": "Modul Security & EDR tidak aktif atau gagal diinisialisasi."
+            })),
+        )
+            .into_response();
+    };
+
+    if backup_active {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "status": "DEFERRED",
+                "message": "Backup sedang aktif berjalan. Pemindaian/sync EDR ditunda otomatis agar proses backup tetap lancar."
+            })),
+        )
+            .into_response();
+    }
+
+    let mode = payload
+        .and_then(|Json(req)| req.mode)
+        .map(|m| m.trim().to_lowercase())
+        .filter(|m| !m.is_empty())
+        .unwrap_or_else(|| "full".to_string());
+
+    {
+        let st = edr.scan_status.lock().await;
+        if st.scanning {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "status": "BUSY",
+                    "message": format!(
+                        "Pemindaian EDR ({}) sedang berjalan. Tunggu hingga selesai.",
+                        st.active_mode.as_deref().unwrap_or("scan")
+                    )
+                })),
+            )
+                .into_response();
+        }
+    }
+
+    let mode_for_task = mode.clone();
+    tokio::spawn(async move {
+        if let Err(err) = edr.run_scan_mode(&mode_for_task).await {
+            eprintln!("[edr/scan] Error saat menjalankan mode '{mode_for_task}': {err:#}");
+        }
+    });
+
+    (
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "status": "STARTED",
+            "mode": mode,
+            "message": format!("Pemindaian keamanan ({mode}) dimulai di background.")
+        })),
+    )
+        .into_response()
 }

@@ -16,6 +16,153 @@ pub struct Config {
     pub backup: BackupConfig,
     #[serde(default)]
     pub schedule: ScheduleConfig,
+    #[serde(default)]
+    pub security: SecurityConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SecurityConfig {
+    /// Enable/disable background EDR, AV, and vulnerability scanning workers.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Directories monitored in real-time and scanned by AV/YARA.
+    /// If empty, defaults to `[backup].sources` (or safe user watch directories).
+    #[serde(default)]
+    pub watch_paths: Vec<String>,
+    /// Additional paths/patterns excluded from both EDR real-time watch & AV scans.
+    /// (The backup repository, quarantine folder, rules/feeds folders, DB, and official backup processes
+    /// are ALWAYS excluded automatically via SharedExclusions.)
+    #[serde(default)]
+    pub excluded_paths: Vec<String>,
+    /// Additional trusted process names (lowercase executable names) never flagged by process monitor.
+    #[serde(default)]
+    pub trusted_processes: Vec<String>,
+    /// Directory containing `.yar` YARA rules (relative to config dir if not absolute).
+    #[serde(default = "default_rules_dir")]
+    pub rules_dir: String,
+    /// Isolated directory for quarantined files (relative to config dir if not absolute).
+    #[serde(default = "default_quarantine_dir")]
+    pub quarantine_dir: String,
+    /// Local cache directory for downloaded CVE/IOC threat feeds (relative to config dir if not absolute).
+    #[serde(default = "default_feeds_dir")]
+    pub feeds_dir: String,
+    /// Automatically move files matching AV/YARA/IOC detections to quarantine.
+    #[serde(default = "default_true")]
+    pub auto_quarantine: bool,
+    /// Max file size (MB) scanned by YARA/SHA-256 to protect disk I/O and backup performance.
+    #[serde(default = "default_max_scan_file_mb")]
+    pub max_scan_file_mb: u64,
+    /// Scheduled Threat Intelligence sync interval in hours (0 disables periodic online sync).
+    #[serde(default = "default_feed_sync_interval_hours")]
+    pub feed_sync_interval_hours: u64,
+    /// Optional remote threat feed URLs (gracefully falls back to local cache when offline).
+    #[serde(default)]
+    pub feed_urls: ThreatFeedUrls,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ThreatFeedUrls {
+    /// Remote JSON feed URL for CVE entries (e.g. CISA KEV catalog).
+    #[serde(default = "default_cve_feed_url")]
+    pub cve_url: String,
+    /// Remote JSON/text feed URL for malicious SHA-256 / IOC hashes (e.g. abuse.ch MalwareBazaar / Feodo).
+    #[serde(default = "default_ioc_feed_url")]
+    pub ioc_url: String,
+}
+
+impl Default for ThreatFeedUrls {
+    fn default() -> Self {
+        Self {
+            cve_url: default_cve_feed_url(),
+            ioc_url: default_ioc_feed_url(),
+        }
+    }
+}
+
+impl Default for SecurityConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            watch_paths: Vec::new(),
+            excluded_paths: Vec::new(),
+            trusted_processes: Vec::new(),
+            rules_dir: default_rules_dir(),
+            quarantine_dir: default_quarantine_dir(),
+            feeds_dir: default_feeds_dir(),
+            auto_quarantine: true,
+            max_scan_file_mb: default_max_scan_file_mb(),
+            feed_sync_interval_hours: default_feed_sync_interval_hours(),
+            feed_urls: ThreatFeedUrls::default(),
+        }
+    }
+}
+
+fn default_rules_dir() -> String {
+    "rules".to_string()
+}
+
+fn default_quarantine_dir() -> String {
+    "quarantine".to_string()
+}
+
+fn default_feeds_dir() -> String {
+    "feeds".to_string()
+}
+
+fn default_max_scan_file_mb() -> u64 {
+    32
+}
+
+fn default_feed_sync_interval_hours() -> u64 {
+    6
+}
+
+fn default_cve_feed_url() -> String {
+    "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+        .to_string()
+}
+
+fn default_ioc_feed_url() -> String {
+    "https://bazaar.abuse.ch/export/txt/sha256/recent/".to_string()
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedSecurityDirs {
+    pub rules_dir: PathBuf,
+    pub quarantine_dir: PathBuf,
+    pub feeds_dir: PathBuf,
+}
+
+impl Config {
+    /// Resolves `rules/`, `quarantine/`, and `feeds/` paths relative to the directory holding `config.toml`
+    /// (unless configured as absolute paths), so both interactive and Windows Service runs stay consistent.
+    pub fn resolve_security_dirs(&self, config_path: &Path) -> ResolvedSecurityDirs {
+        let base_dir = config_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+
+        let resolve = |raw: &str, fallback: &str| -> PathBuf {
+            let trimmed = raw.trim();
+            let candidate = if trimmed.is_empty() {
+                PathBuf::from(fallback)
+            } else {
+                PathBuf::from(trimmed)
+            };
+            if candidate.is_absolute() {
+                candidate
+            } else {
+                base_dir.join(candidate)
+            }
+        };
+
+        ResolvedSecurityDirs {
+            rules_dir: resolve(&self.security.rules_dir, "rules"),
+            quarantine_dir: resolve(&self.security.quarantine_dir, "quarantine"),
+            feeds_dir: resolve(&self.security.feeds_dir, "feeds"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

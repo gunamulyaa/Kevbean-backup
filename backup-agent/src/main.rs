@@ -1,6 +1,7 @@
 mod backup;
 mod config;
 mod db;
+mod edr;
 mod restore;
 mod scheduler;
 mod service;
@@ -159,12 +160,34 @@ pub async fn run_agent_runtime(
     }
 
     let shared_state = Arc::new(Mutex::new(AppState::new(
-        config,
-        db,
-        config_path,
-        db_path,
+        config.clone(),
+        db.clone(),
+        config_path.clone(),
+        db_path.clone(),
         running_as_service,
     )));
+
+    // Jalankan modul EDR / Antivirus / Vulnerability Scanner secara terisolasi (fault-isolated):
+    // jika terjadi error saat inisialisasi EDR, backup dan web dashboard tetap berjalan normal.
+    let mut edr_handles = Vec::new();
+    match edr::EdrRuntime::initialize(
+        config,
+        db,
+        &config_path,
+        &db_path,
+        Some(Arc::clone(&shared_state)),
+    ) {
+        Ok(edr_runtime) => {
+            {
+                let mut guard = shared_state.lock().await;
+                guard.edr = Some(Arc::clone(&edr_runtime));
+            }
+            edr_handles = edr_runtime.start_workers(shutdown_rx.clone());
+        }
+        Err(err) => {
+            eprintln!("[edr] Peringatan: gagal menginisialisasi modul EDR (backup tetap berjalan normal): {err:#}");
+        }
+    }
 
     // Jalankan automatic backup scheduler di background
     let scheduler_state = Arc::clone(&shared_state);
@@ -194,6 +217,9 @@ pub async fn run_agent_runtime(
         .context("Server Axum berhenti karena error")?;
 
     let _ = scheduler_handle.await;
+    for handle in edr_handles {
+        let _ = handle.await;
+    }
     println!("Server berhenti dengan bersih.");
     Ok(())
 }
