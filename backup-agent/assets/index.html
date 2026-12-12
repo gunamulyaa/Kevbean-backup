@@ -43,7 +43,10 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div>
-          <h1 class="text-base font-bold tracking-tight leading-tight">Kevbean Backup</h1>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold tracking-tight leading-tight">Kevbean Backup</h1>
+            <span id="app-version-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white/15 text-sage">v—</span>
+          </div>
           <div class="flex items-center gap-1.5 text-[11px] text-sage/80">
             <span id="connection-dot" class="h-1.5 w-1.5 rounded-full bg-mint"></span>
             <span id="connection-text">Connected</span>
@@ -51,17 +54,43 @@
         </div>
       </div>
 
-      <button
-        id="backup-btn"
-        onclick="triggerBackup()"
-        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-olive hover:bg-mint hover:text-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span id="backup-btn-label">Backup Now</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          id="header-update-btn"
+          onclick="openUpdateSection()"
+          class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-sage border border-white/15 transition"
+          title="Check or apply app update without reinstalling"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span id="header-update-label">Update</span>
+          <span id="header-update-dot" class="hidden absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-forest"></span>
+        </button>
+
+        <button
+          id="cancel-backup-btn"
+          onclick="cancelBackup()"
+          class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          <span id="cancel-backup-btn-label">Cancel Backup</span>
+        </button>
+
+        <button
+          id="backup-btn"
+          onclick="triggerBackup()"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-olive hover:bg-mint hover:text-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="backup-btn-label">Backup Now</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -131,9 +160,18 @@
 
       <!-- Expands automatically ONLY while Backup or Restore is running -->
       <div id="live-progress-panel" class="hidden space-y-3 pt-3 border-t border-sage">
-        <div class="flex items-center justify-between text-xs font-medium text-forest">
+        <div class="flex items-center justify-between gap-2 text-xs font-medium text-forest">
           <span id="progress-label">Working...</span>
-          <span id="progress-percent" class="font-mono font-bold text-olive">0.0%</span>
+          <div class="flex items-center gap-3">
+            <span id="progress-percent" class="font-mono font-bold text-olive">0.0%</span>
+            <button
+              id="live-cancel-backup-btn"
+              onclick="cancelBackup()"
+              class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-100 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Cancel Backup
+            </button>
+          </div>
         </div>
         <div class="w-full h-2.5 bg-sage/60 rounded-full overflow-hidden">
           <div id="progress-bar" class="h-full bg-gradient-to-r from-olive to-mint rounded-full transition-all duration-300" style="width: 0%"></div>
@@ -177,6 +215,45 @@
         <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
           <div class="text-xs font-medium text-forest/65">Last Backup</div>
           <div id="kpi-last-run" class="mt-2 text-sm font-semibold text-forest">Never</div>
+        </div>
+      </section>
+
+      <!-- Backup Destination Card -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-forest">Backup Destination (Repository)</h2>
+            <p class="text-xs text-forest/60">Choose the drive or folder where encrypted Restic snapshots are stored</p>
+          </div>
+          <button
+            onclick="loadBackupDestDrives()"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sage/60 hover:bg-sage text-forest transition"
+          >
+            Refresh Drives
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="backup-dest-input"
+            type="text"
+            placeholder="e.g. F:/restic-repo or D:/KevbeanBackup"
+            class="flex-1 rounded-xl bg-canvas border border-mint/70 px-3.5 py-2.5 text-sm font-mono text-forest focus:outline-none focus:ring-2 focus:ring-olive/40 disabled:opacity-60"
+          />
+          <button
+            id="btn-save-dest"
+            onclick="saveBackupDestination()"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            Save Destination
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-medium text-forest/60">Quick pick detected drive (sets <span class="font-mono">&lt;Drive&gt;:/restic-repo</span>):</div>
+          <div id="backup-dest-drives" class="flex flex-wrap gap-2">
+            <span class="text-xs text-forest/45">Detecting drives...</span>
+          </div>
         </div>
       </section>
 
@@ -578,6 +655,115 @@
     <!-- TAB 3: SCHEDULE & APP                                                  -->
     <!-- ====================================================================== -->
     <div id="view-schedule" class="hidden space-y-5">
+
+      <!-- 1-Click Self-Update Card -->
+      <section id="app-update-card" class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-forest">App Update (1-Click)</h2>
+              <span id="upd-current-version" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-sage text-forest">v—</span>
+              <span id="upd-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-olive text-white">Update Available</span>
+            </div>
+            <p class="text-xs text-forest/65 mt-0.5">Update <code class="font-mono">kevbean-backup.exe</code> directly without re-running the installer — automatically backs up the old binary and restarts the service.</p>
+          </div>
+          <button
+            id="btn-check-update"
+            onclick="checkAppUpdate(true)"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-sage hover:bg-mint text-forest transition w-fit shrink-0"
+          >
+            Check for Updates
+          </button>
+        </div>
+
+        <!-- Live updating banner -->
+        <div id="upd-restarting-banner" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 text-xs text-amber-900 flex items-center gap-2.5">
+          <span class="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+          <span id="upd-restarting-text" class="font-medium">Applying update and restarting agent... Page will refresh automatically once back online.</span>
+        </div>
+
+        <!-- Primary Action Row: GitHub Update + Direct Upload .exe -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- GitHub Releases Box -->
+          <div class="rounded-xl bg-canvas border border-sage p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-forest">Online Release (GitHub)</span>
+              <span id="upd-gh-status" class="text-[11px] font-mono text-forest/65">Not checked yet</span>
+            </div>
+            <p id="upd-gh-note" class="text-xs text-forest/70 min-h-[1.25rem]">Checks latest release asset <code class="font-mono">kevbean-backup.exe</code>.</p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                id="btn-update-github"
+                onclick="applyGithubUpdate()"
+                disabled
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                Update from GitHub
+              </button>
+              <a
+                id="upd-gh-release-link"
+                href="#"
+                target="_blank"
+                rel="noopener"
+                class="hidden text-xs font-semibold text-olive hover:underline"
+              >
+                View Release Notes ↗
+              </a>
+            </div>
+          </div>
+
+          <!-- Upload .exe Box -->
+          <div class="rounded-xl bg-canvas border border-sage p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-forest">Direct Binary Upload (.exe)</span>
+              <span class="text-[11px] font-medium text-olive">Instant · No Installer</span>
+            </div>
+            <p class="text-xs text-forest/70">Pick a newer <code class="font-mono">kevbean-backup.exe</code> from your PC to hot-swap and restart immediately.</p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <input id="upd-file-input" type="file" accept=".exe" onchange="uploadAndApplyUpdate(this)" class="hidden" />
+              <button
+                id="btn-update-upload"
+                onclick="document.getElementById('upd-file-input').click()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-forest hover:bg-olive text-white shadow-sm transition disabled:opacity-50"
+              >
+                Select .exe &amp; Update Now
+              </button>
+              <span id="upd-upload-status" class="text-[11px] text-forest/65 font-mono"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Path & Source Settings (collapsible or compact) -->
+        <details class="rounded-xl bg-canvas border border-sage px-4 py-3 text-xs">
+          <summary class="cursor-pointer font-semibold text-forest/80 hover:text-forest select-none flex items-center justify-between">
+            <span>Update Sources &amp; Local Build Path (1-Click Local Sync)</span>
+            <span class="text-olive">Configure ▾</span>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-sage space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="upd-github-repo" class="block text-[11px] font-semibold text-forest/75 mb-1">GitHub Repo (<code class="font-mono">owner/repo</code>)</label>
+                <input id="upd-github-repo" type="text" placeholder="gunamulyaa/Kevbean-backup" class="w-full rounded-xl bg-white border border-mint/70 px-3 py-2 text-xs font-mono text-forest" />
+              </div>
+              <div>
+                <label for="upd-local-path" class="block text-[11px] font-semibold text-forest/75 mb-1">Local <code class="font-mono">kevbean-backup.exe</code> Path (optional)</label>
+                <input id="upd-local-path" type="text" placeholder="C:\...\backup-agent\dist\kevbean-backup.exe" class="w-full rounded-xl bg-white border border-mint/70 px-3 py-2 text-xs font-mono text-forest" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="upd-local-status" class="text-[11px] font-mono text-forest/65">Set a local exe path to detect newly built binaries automatically.</div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="saveUpdateSettings()" class="px-3.5 py-1.5 rounded-xl font-semibold bg-sage hover:bg-mint text-forest transition">Save Sources</button>
+                <button id="btn-update-local" type="button" onclick="applyLocalPathUpdate()" disabled class="px-3.5 py-1.5 rounded-xl font-semibold bg-olive hover:bg-forest text-white transition disabled:opacity-45 disabled:cursor-not-allowed">Update from Local Path</button>
+              </div>
+            </div>
+            <div id="upd-last-log-wrap" class="hidden space-y-1">
+              <div class="text-[11px] font-semibold text-forest/70">Last Self-Update Log:</div>
+              <pre id="upd-last-log" class="p-3 rounded-xl bg-forest text-sage text-[11px] font-mono overflow-x-auto max-h-36 overflow-y-auto"></pre>
+            </div>
+          </div>
+        </details>
+      </section>
 
       <!-- Automatic Schedule + VSS Card -->
       <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-5">
@@ -1100,6 +1286,7 @@
         loadScheduleConfig();
         loadServiceStatus();
         loadDownloadInfo();
+        checkAppUpdate(false);
       }
       if (tab === 'security') {
         securityTabInitialized = true;
@@ -1118,35 +1305,82 @@
 
     function renderStatus(data) {
       const isRunning = data.status === 'RUNNING';
+      const isBackupRunning = isRunning && data.active_operation === 'BACKUP';
+      const isCancelling = isBackupRunning && Boolean(data.cancel_requested);
       const badge = document.getElementById('agent-status-badge');
       const dot = document.getElementById('agent-status-dot');
       const text = document.getElementById('agent-status-text');
       const opBadge = document.getElementById('agent-op-badge');
       const btn = document.getElementById('backup-btn');
       const btnLabel = document.getElementById('backup-btn-label');
+      const cancelBtn = document.getElementById('cancel-backup-btn');
+      const cancelBtnLabel = document.getElementById('cancel-backup-btn-label');
+      const liveCancelBtn = document.getElementById('live-cancel-backup-btn');
       const livePanel = document.getElementById('live-progress-panel');
+      const destInput = document.getElementById('backup-dest-input');
+      const destBtn = document.getElementById('btn-save-dest');
+
+      if (data.app_version) {
+        const vp = document.getElementById('app-version-pill');
+        if (vp) vp.textContent = `v${data.app_version}`;
+        const uv = document.getElementById('upd-current-version');
+        if (uv) uv.textContent = `v${data.app_version}`;
+      }
+
+      if (data.repository_path && destInput) {
+        if (lastSyncedRepoPath !== data.repository_path && document.activeElement !== destInput) {
+          destInput.value = data.repository_path;
+          lastSyncedRepoPath = data.repository_path;
+        }
+      }
+      if (destInput) destInput.disabled = isRunning;
+      if (destBtn) destBtn.disabled = isRunning;
 
       if (isRunning) {
-        badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-olive text-white';
+        badge.className = isCancelling
+          ? 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-600 text-white'
+          : 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-olive text-white';
         dot.className = 'h-2 w-2 rounded-full bg-sage animate-ping';
-        text.textContent = 'Running';
+        text.textContent = isCancelling ? 'Cancelling' : 'Running';
         btn.disabled = true;
-        btnLabel.textContent = data.active_operation === 'RESTORE' ? 'Restoring...' : 'Backing up...';
+        btnLabel.textContent = data.active_operation === 'RESTORE'
+          ? 'Restoring...'
+          : (isCancelling ? 'Cancelling...' : 'Backing up...');
         document.querySelectorAll('.restore-action-btn').forEach(b => b.disabled = true);
+
+        if (isBackupRunning) {
+          cancelBtn.classList.remove('hidden');
+          liveCancelBtn.classList.remove('hidden');
+          cancelBtn.disabled = isCancelling;
+          liveCancelBtn.disabled = isCancelling;
+          cancelBtnLabel.textContent = isCancelling ? 'Cancelling...' : 'Cancel Backup';
+          liveCancelBtn.textContent = isCancelling ? 'Cancelling...' : 'Cancel Backup';
+        } else {
+          cancelBtn.classList.add('hidden');
+          liveCancelBtn.classList.add('hidden');
+        }
 
         opBadge.textContent = data.active_operation === 'RESTORE'
           ? `Restore · ${data.active_restore_type || ''}`
-          : 'Backup';
+          : (isCancelling ? 'Backup · Cancelling' : 'Backup');
         opBadge.classList.remove('hidden');
         livePanel.classList.remove('hidden');
         document.getElementById('progress-label').textContent =
-          data.active_operation === 'RESTORE' ? 'Restoring files...' : 'Backing up files...';
+          data.active_operation === 'RESTORE'
+            ? 'Restoring files...'
+            : (isCancelling ? 'Stopping Restic and unlocking repository...' : 'Backing up files...');
       } else {
         badge.className = 'inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sage text-forest';
         dot.className = 'h-2 w-2 rounded-full bg-olive';
         text.textContent = 'Ready';
         btn.disabled = false;
         btnLabel.textContent = 'Backup Now';
+        cancelBtn.classList.add('hidden');
+        cancelBtn.disabled = false;
+        cancelBtnLabel.textContent = 'Cancel Backup';
+        liveCancelBtn.classList.add('hidden');
+        liveCancelBtn.disabled = false;
+        liveCancelBtn.textContent = 'Cancel Backup';
         document.querySelectorAll('.restore-action-btn').forEach(b => b.disabled = false);
         opBadge.classList.add('hidden');
         livePanel.classList.add('hidden');
@@ -1195,6 +1429,7 @@
         if (restoreTabInitialized) loadSnapshots();
         if (data.last_status === 'SUCCESS') showToast('Backup completed successfully.', 'success');
         else if (data.last_status === 'PARTIAL') showToast('Backup snapshot created with some skipped files. Check log details.', 'warning');
+        else if (data.last_status === 'CANCELLED') showToast('Backup cancelled by user.', 'warning');
         else if (data.last_status === 'FAILED') showToast('Backup failed. Check details below.', 'error');
         else if (data.last_status === 'RESTORE_SUCCESS') showToast('Restore completed successfully.', 'success');
         else if (data.last_status === 'RESTORE_FAILED') showToast('Restore failed. Check details below.', 'error');
@@ -1206,11 +1441,14 @@
       historyCache = jobs;
       const tbody = document.getElementById('history-tbody');
       const okCount = jobs.filter(j => j.status === 'SUCCESS' || j.status === 'PARTIAL').length;
-      const failCount = jobs.length - okCount;
+      const failCount = jobs.filter(j => j.status === 'FAILED').length;
+      const cancelCount = jobs.filter(j => j.status === 'CANCELLED').length;
       const totalAdded = jobs.reduce((a, j) => a + (Number(j.data_added_bytes) || 0), 0);
 
       document.getElementById('kpi-total').textContent = jobs.length;
-      document.getElementById('kpi-ratio').textContent = `${okCount} ok · ${failCount} failed`;
+      document.getElementById('kpi-ratio').textContent = cancelCount > 0
+        ? `${okCount} ok · ${failCount} failed · ${cancelCount} cancelled`
+        : `${okCount} ok · ${failCount} failed`;
       document.getElementById('kpi-data').textContent = formatBytes(totalAdded);
       document.getElementById('kpi-last-run').textContent = jobs.length ? formatDateTime(jobs[0].start_time) : 'Never';
 
@@ -1222,17 +1460,20 @@
       tbody.innerHTML = jobs.map((job, idx) => {
         const ok = job.status === 'SUCCESS';
         const partial = job.status === 'PARTIAL';
+        const cancelled = job.status === 'CANCELLED';
         const statusPill = ok
           ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">Success</span>'
           : (partial
               ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Partial</span>'
-              : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>');
+              : (cancelled
+                  ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">Cancelled</span>'
+                  : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>'));
         const autoPill = job.trigger_source === 'SCHEDULED'
           ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mint/30 text-forest">Auto</span>' : '';
         const vssPill = job.used_vss
           ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-forest text-sage">VSS</span>' : '';
         const detail = job.error_message
-          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-semibold ${ok ? 'text-olive' : (partial ? 'text-amber-700' : 'text-red-600')} hover:underline">${ok ? 'Note' : (partial ? 'Skipped Files' : 'View Error')}</button>`
+          ? `<button onclick="openErrorModal('backup', ${idx})" class="text-xs font-semibold ${ok ? 'text-olive' : (partial ? 'text-amber-700' : (cancelled ? 'text-slate-600' : 'text-red-600'))} hover:underline">${ok ? 'Note' : (partial ? 'Skipped Files' : (cancelled ? 'Note' : 'View Error'))}</button>`
           : '<span class="text-xs text-forest/40">—</span>';
 
         return `
@@ -1753,6 +1994,374 @@
       } catch {}
     }
 
+    let lastSyncedRepoPath = '';
+    let lastUpdateCheck = null;
+    let waitingForUpdateRestart = false;
+
+    function openUpdateSection() {
+      switchMainTab('schedule');
+      const card = document.getElementById('app-update-card');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      checkAppUpdate(false);
+    }
+
+    async function checkAppUpdate(showToastFeedback = false) {
+      const btn = document.getElementById('btn-check-update');
+      if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+      try {
+        const res = await fetch('/api/update/check', { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        lastUpdateCheck = data;
+
+        const verPill = document.getElementById('app-version-pill');
+        if (verPill) verPill.textContent = `v${data.current_version}`;
+        const curVer = document.getElementById('upd-current-version');
+        if (curVer) curVer.textContent = `v${data.current_version}`;
+
+        const repoInput = document.getElementById('upd-github-repo');
+        if (repoInput && document.activeElement !== repoInput) repoInput.value = data.github_repo || '';
+        const localInput = document.getElementById('upd-local-path');
+        if (localInput && document.activeElement !== localInput) localInput.value = data.local_binary_path || '';
+
+        // GitHub status
+        const ghStatus = document.getElementById('upd-gh-status');
+        const ghNote = document.getElementById('upd-gh-note');
+        const ghBtn = document.getElementById('btn-update-github');
+        const ghLink = document.getElementById('upd-gh-release-link');
+        if (data.github_update_available) {
+          ghStatus.textContent = `New: ${data.github_latest_version}`;
+          ghStatus.className = 'text-[11px] font-mono font-bold text-olive';
+          ghNote.textContent = data.github_release_name
+            ? `${data.github_release_name} is ready to install.`
+            : `Version ${data.github_latest_version} is ready to install.`;
+          ghBtn.disabled = false;
+          ghBtn.textContent = `Update to ${data.github_latest_version}`;
+        } else if (data.github_latest_version) {
+          ghStatus.textContent = `Latest: ${data.github_latest_version}`;
+          ghStatus.className = 'text-[11px] font-mono text-forest/65';
+          ghNote.textContent = data.github_download_url
+            ? `You are already on the latest release (v${data.current_version}).`
+            : `Release ${data.github_latest_version} found, but no kevbean-backup.exe asset attached.`;
+          ghBtn.disabled = true;
+          ghBtn.textContent = 'Up to Date';
+        } else {
+          ghStatus.textContent = 'Unavailable';
+          ghStatus.className = 'text-[11px] font-mono text-amber-700';
+          ghNote.textContent = data.github_error || 'No GitHub release found.';
+          ghBtn.disabled = true;
+          ghBtn.textContent = 'Update from GitHub';
+        }
+        if (data.github_release_url) {
+          ghLink.href = data.github_release_url;
+          ghLink.classList.remove('hidden');
+        } else {
+          ghLink.classList.add('hidden');
+        }
+
+        // Local path status
+        const localStatus = document.getElementById('upd-local-status');
+        const localBtn = document.getElementById('btn-update-local');
+        if (data.local_binary_path) {
+          if (data.local_binary_exists) {
+            if (data.local_update_available) {
+              localStatus.textContent = `Newer/different binary found (${formatBytes(data.local_binary_size || 0)}) — ready to update!`;
+              localStatus.className = 'text-[11px] font-mono font-bold text-olive';
+              localBtn.disabled = false;
+            } else {
+              localStatus.textContent = `Local binary matches currently running executable (same SHA-256).`;
+              localStatus.className = 'text-[11px] font-mono text-forest/65';
+              localBtn.disabled = false;
+            }
+          } else {
+            localStatus.textContent = `File not found at configured path.`;
+            localStatus.className = 'text-[11px] font-mono text-red-600';
+            localBtn.disabled = true;
+          }
+        } else {
+          localStatus.textContent = 'Set a local exe path to detect newly built binaries automatically.';
+          localStatus.className = 'text-[11px] font-mono text-forest/65';
+          localBtn.disabled = true;
+        }
+
+        // Badges
+        const hasUpd = Boolean(data.any_update_available);
+        document.getElementById('upd-badge')?.classList.toggle('hidden', !hasUpd);
+        document.getElementById('header-update-dot')?.classList.toggle('hidden', !hasUpd);
+
+        // Last update log
+        const logWrap = document.getElementById('upd-last-log-wrap');
+        const logPre = document.getElementById('upd-last-log');
+        if (data.last_update_log) {
+          logPre.textContent = data.last_update_log;
+          logWrap.classList.remove('hidden');
+        } else {
+          logWrap.classList.add('hidden');
+        }
+
+        if (showToastFeedback) {
+          showToast(hasUpd ? 'Update available! Click Update to install.' : `Already up to date (v${data.current_version}).`, hasUpd ? 'success' : 'info');
+        }
+      } catch (err) {
+        if (showToastFeedback) showToast(`Update check failed: ${err.message}`, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Check for Updates'; }
+      }
+    }
+
+    async function saveUpdateSettings() {
+      const github_repo = (document.getElementById('upd-github-repo')?.value || '').trim();
+      const local_binary_path = (document.getElementById('upd-local-path')?.value || '').trim();
+      try {
+        const res = await fetch('/api/update/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ github_repo, local_binary_path }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Update sources saved.', 'success');
+          await checkAppUpdate(false);
+        } else {
+          showToast(payload.error || 'Failed to save update sources.', 'error');
+        }
+      } catch {
+        showToast('Cannot reach agent.', 'error');
+      }
+    }
+
+    function beginRestartReconnectPoll() {
+      if (waitingForUpdateRestart) return;
+      waitingForUpdateRestart = true;
+      const banner = document.getElementById('upd-restarting-banner');
+      const text = document.getElementById('upd-restarting-text');
+      if (banner) banner.classList.remove('hidden');
+      let sawDown = false;
+      let attempts = 0;
+      const timer = setInterval(async () => {
+        attempts++;
+        try {
+          const res = await fetch('/api/status', { cache: 'no-store' });
+          if (res.ok) {
+            if (sawDown || attempts >= 4) {
+              clearInterval(timer);
+              if (text) text.textContent = 'Update complete! Agent is back online — reloading dashboard...';
+              setTimeout(() => window.location.reload(), 600);
+            }
+          } else {
+            sawDown = true;
+          }
+        } catch {
+          sawDown = true;
+        }
+        if (attempts > 45) {
+          clearInterval(timer);
+          waitingForUpdateRestart = false;
+          if (text) text.textContent = 'Restart is taking longer than expected. Try refreshing manually in a moment.';
+        }
+      }, 1500);
+    }
+
+    async function applyGithubUpdate() {
+      if (!confirm('Download and install the latest GitHub release now? The agent will restart briefly (3–5 seconds).')) return;
+      const btn = document.getElementById('btn-update-github');
+      btn.disabled = true;
+      btn.textContent = 'Downloading...';
+      try {
+        const res = await fetch('/api/update/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: 'github',
+            download_url: lastUpdateCheck?.github_download_url || null,
+          }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Updating & restarting...', 'info');
+          beginRestartReconnectPoll();
+        } else {
+          showToast(payload.error || 'GitHub update failed.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Update from GitHub';
+        }
+      } catch {
+        showToast('Cannot reach agent.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Update from GitHub';
+      }
+    }
+
+    async function applyLocalPathUpdate() {
+      const local_path = (document.getElementById('upd-local-path')?.value || '').trim();
+      if (!local_path) {
+        showToast('Please enter a local kevbean-backup.exe path first.', 'warning');
+        return;
+      }
+      if (!confirm(`Replace running agent with:\n${local_path}\n\nThe service will restart automatically.`)) return;
+      const btn = document.getElementById('btn-update-local');
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+      try {
+        const res = await fetch('/api/update/apply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: 'local', local_path }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Updating & restarting...', 'info');
+          beginRestartReconnectPoll();
+        } else {
+          showToast(payload.error || 'Local update failed.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Update from Local Path';
+        }
+      } catch {
+        showToast('Cannot reach agent.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Update from Local Path';
+      }
+    }
+
+    async function uploadAndApplyUpdate(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      inputEl.value = '';
+      if (!file.name.toLowerCase().endsWith('.exe')) {
+        showToast('Please select a valid kevbean-backup.exe file.', 'warning');
+        return;
+      }
+      if (!confirm(`Upload "${file.name}" (${formatBytes(file.size)}) and update Kevbean Backup Agent now?`)) return;
+
+      const btn = document.getElementById('btn-update-upload');
+      const statusEl = document.getElementById('upd-upload-status');
+      btn.disabled = true;
+      btn.textContent = 'Uploading...';
+      if (statusEl) statusEl.textContent = `Uploading ${formatBytes(file.size)}...`;
+      try {
+        const res = await fetch('/api/update/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: file,
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          if (statusEl) statusEl.textContent = 'Swapping binary & restarting...';
+          showToast(payload.message || 'Update applied! Restarting...', 'success');
+          beginRestartReconnectPoll();
+        } else {
+          if (statusEl) statusEl.textContent = '';
+          showToast(payload.error || 'Upload update failed.', 'error');
+          btn.disabled = false;
+          btn.textContent = 'Select .exe & Update Now';
+        }
+      } catch {
+        if (statusEl) statusEl.textContent = '';
+        showToast('Upload failed or connection dropped.', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Select .exe & Update Now';
+      }
+    }
+
+    async function loadBackupDestDrives() {
+      const container = document.getElementById('backup-dest-drives');
+      if (!container) return;
+      try {
+        const res = await fetch('/api/system/volumes', { cache: 'no-store' });
+        const vols = await res.json();
+        if (!Array.isArray(vols) || !vols.length) {
+          container.innerHTML = '<span class="text-xs text-forest/50">No drives detected. Enter a path manually above.</span>';
+          return;
+        }
+        container.innerHTML = vols.map(v => {
+          const mp = String(v.mount_point || '');
+          const suggested = /^[A-Za-z]:\\?$/.test(mp)
+            ? `${mp[0].toUpperCase()}:/restic-repo`
+            : `${mp.replace(/\/+$/, '')}/restic-repo`;
+          const enc = encodeURIComponent(suggested);
+          const tag = v.is_system_drive ? 'System' : 'Drive';
+          return `
+            <button
+              type="button"
+              onclick="selectBackupDestDrive(decodeURIComponent('${enc}'))"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono border ${v.is_system_drive ? 'bg-canvas border-sage text-forest/75 hover:bg-sage/50' : 'bg-sage/40 border-mint/70 text-forest hover:bg-sage'} transition"
+              title="Set destination to ${escapeHtml(suggested)}"
+            >
+              <span class="font-bold">${escapeHtml(mp)}</span>
+              <span class="text-[10px] text-forest/65">${formatBytes(v.free_bytes)} free</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-white/80 text-forest/70">${tag}</span>
+            </button>`;
+        }).join('');
+      } catch {
+        container.innerHTML = '<span class="text-xs text-forest/50">Enter destination path manually above.</span>';
+      }
+    }
+
+    function selectBackupDestDrive(suggestedPath) {
+      const inp = document.getElementById('backup-dest-input');
+      if (!inp || inp.disabled) return;
+      inp.value = suggestedPath;
+      inp.focus();
+    }
+
+    async function saveBackupDestination() {
+      const inp = document.getElementById('backup-dest-input');
+      const btn = document.getElementById('btn-save-dest');
+      const repoPath = (inp?.value || '').trim();
+      if (!repoPath) {
+        showToast('Backup destination path cannot be empty.', 'warning');
+        return;
+      }
+      btn.disabled = true;
+      const origText = btn.textContent;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await fetch('/api/backup/destination', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ repository_path: repoPath }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          lastSyncedRepoPath = payload.repository_path || repoPath;
+          inp.value = lastSyncedRepoPath;
+          showToast(payload.message || `Backup destination updated to ${lastSyncedRepoPath}.`, 'success');
+          if (restoreTabInitialized) loadSnapshots();
+        } else {
+          showToast(payload.error || payload.message || 'Failed to update backup destination.', res.status === 409 ? 'warning' : 'error');
+        }
+      } catch {
+        showToast('Cannot reach backup agent.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+
+    async function cancelBackup() {
+      const cancelBtn = document.getElementById('cancel-backup-btn');
+      const liveCancelBtn = document.getElementById('live-cancel-backup-btn');
+      if (cancelBtn) cancelBtn.disabled = true;
+      if (liveCancelBtn) liveCancelBtn.disabled = true;
+      try {
+        const res = await fetch('/api/backup/cancel', { method: 'POST' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Cancelling backup...', 'warning');
+          await fetchStatus();
+        } else {
+          showToast(payload.message || 'Cannot cancel backup.', 'warning');
+          if (cancelBtn) cancelBtn.disabled = false;
+          if (liveCancelBtn) liveCancelBtn.disabled = false;
+        }
+      } catch {
+        showToast('Cannot reach backup agent.', 'error');
+        if (cancelBtn) cancelBtn.disabled = false;
+        if (liveCancelBtn) liveCancelBtn.disabled = false;
+      }
+    }
+
     async function triggerBackup() {
       const btn = document.getElementById('backup-btn');
       btn.disabled = true;
@@ -2076,7 +2685,9 @@
 
     fetchStatus();
     fetchHistory();
+    loadBackupDestDrives();
     loadEdrSummary();
+    checkAppUpdate(false);
     setInterval(fetchStatus, 1000);
     setInterval(fetchHistory, 10000);
     setInterval(loadEdrSummary, 5000);

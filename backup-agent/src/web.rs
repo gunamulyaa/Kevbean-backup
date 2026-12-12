@@ -5,7 +5,9 @@ use crate::edr::EdrRuntime;
 use crate::restore::{self, BmrKitRequest, RestoreRequest};
 use crate::scheduler;
 use crate::service;
-use axum::extract::{Path as AxumPath, Query, State};
+use crate::updater;
+use axum::body::Bytes;
+use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -16,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex};
 
 #[derive(RustEmbed)]
 #[folder = "assets/"]
@@ -59,6 +61,10 @@ pub struct StatusResponse {
     pub schedule_summary: String,
     pub use_vss: bool,
     pub running_as_service: bool,
+    pub cancel_requested: bool,
+    pub repository_path: String,
+    pub backup_sources: Vec<String>,
+    pub app_version: String,
 }
 
 pub struct AppState {
@@ -86,6 +92,9 @@ pub struct AppState {
     pub schedule_revision: u64,
     pub next_scheduled_run: Option<String>,
     pub last_scheduled_run: Option<String>,
+    pub cancel_requested: bool,
+    pub backup_cancel_tx: Option<watch::Sender<bool>>,
+    pub shutdown_tx: Option<Arc<watch::Sender<bool>>>,
     pub edr: Option<Arc<EdrRuntime>>,
 }
 
@@ -96,6 +105,7 @@ impl AppState {
         config_path: PathBuf,
         db_path: PathBuf,
         running_as_service: bool,
+        shutdown_tx: Option<Arc<watch::Sender<bool>>>,
     ) -> Self {
         let initial_next = scheduler::compute_next_run(&config.schedule, Local::now())
             .map(|dt| dt.to_rfc3339());
@@ -124,6 +134,9 @@ impl AppState {
             schedule_revision: 0,
             next_scheduled_run: initial_next,
             last_scheduled_run: None,
+            cancel_requested: false,
+            backup_cancel_tx: None,
+            shutdown_tx,
             edr: None,
         }
     }
@@ -151,6 +164,10 @@ impl AppState {
             schedule_summary: scheduler::describe_schedule(&self.config.schedule),
             use_vss: self.config.backup.use_vss,
             running_as_service: self.running_as_service,
+            cancel_requested: self.cancel_requested,
+            repository_path: self.config.repository.path.clone(),
+            backup_sources: self.config.backup.sources.clone(),
+            app_version: updater::CURRENT_VERSION.to_string(),
         }
     }
 }
@@ -178,6 +195,25 @@ struct UpdateScheduleRequest {
 }
 
 #[derive(Debug, Deserialize)]
+struct UpdateDestinationRequest {
+    repository_path: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateSettingsRequest {
+    github_repo: Option<String>,
+    local_binary_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ApplyUpdateRequest {
+    /// "github" | "local" | "url"
+    source: String,
+    download_url: Option<String>,
+    local_path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct ServiceActionRequest {
     action: String,
     #[serde(default)]
@@ -194,6 +230,8 @@ pub fn create_router(state: SharedState) -> Router {
         .route("/api/status", get(status_handler))
         .route("/api/history", get(history_handler))
         .route("/api/backup/now", post(trigger_backup_handler))
+        .route("/api/backup/cancel", post(cancel_backup_handler))
+        .route("/api/backup/destination", post(update_destination_handler))
         .route("/api/schedule", get(get_schedule_handler).post(update_schedule_handler))
         .route("/api/service/status", get(service_status_handler))
         .route("/api/service/script", get(service_script_handler))
@@ -226,6 +264,14 @@ pub fn create_router(state: SharedState) -> Router {
         )
         .route("/api/edr/vulns", get(edr_vulns_handler))
         .route("/api/edr/scan", post(edr_scan_handler))
+        // Self-Update routes
+        .route("/api/update/check", get(check_update_handler))
+        .route("/api/update/config", post(save_update_config_handler))
+        .route("/api/update/apply", post(apply_update_handler))
+        .route(
+            "/api/update/upload",
+            post(upload_update_handler).layer(DefaultBodyLimit::max(128 * 1024 * 1024)),
+        )
         .with_state(state)
 }
 
@@ -330,7 +376,7 @@ async fn history_handler(State(state): State<SharedState>) -> impl IntoResponse 
 }
 
 async fn trigger_backup_handler(State(state): State<SharedState>) -> impl IntoResponse {
-    let (config, db) = {
+    let (config, db, cancel_rx) = {
         let mut guard = state.lock().await;
         if guard.status == AgentStatus::Running {
             return (
@@ -342,6 +388,8 @@ async fn trigger_backup_handler(State(state): State<SharedState>) -> impl IntoRe
             )
                 .into_response();
         }
+
+        let (cancel_tx, cancel_rx) = watch::channel(false);
 
         guard.status = AgentStatus::Running;
         guard.active_operation = Some(AgentOperation::Backup);
@@ -358,13 +406,15 @@ async fn trigger_backup_handler(State(state): State<SharedState>) -> impl IntoRe
         guard.current_file = None;
         guard.started_at = Some(Utc::now().to_rfc3339());
         guard.last_error = None;
+        guard.cancel_requested = false;
+        guard.backup_cancel_tx = Some(cancel_tx);
 
-        (guard.config.clone(), guard.db.clone())
+        (guard.config.clone(), guard.db.clone(), cancel_rx)
     };
 
     let state_for_task = Arc::clone(&state);
     tokio::spawn(async move {
-        backup::run_backup_job(config, db, state_for_task, "MANUAL").await;
+        backup::run_backup_job(config, db, state_for_task, "MANUAL", cancel_rx).await;
     });
 
     (
@@ -372,6 +422,372 @@ async fn trigger_backup_handler(State(state): State<SharedState>) -> impl IntoRe
         Json(json!({
             "status": "STARTED",
             "message": "Backup manual berhasil dipicu di background."
+        })),
+    )
+        .into_response()
+}
+
+async fn cancel_backup_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let mut guard = state.lock().await;
+    if guard.status != AgentStatus::Running
+        || guard.active_operation != Some(AgentOperation::Backup)
+    {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "status": "IDLE",
+                "message": "Tidak ada proses backup yang sedang berjalan."
+            })),
+        )
+            .into_response();
+    }
+
+    if guard.cancel_requested {
+        return (
+            StatusCode::ACCEPTED,
+            Json(json!({
+                "status": "CANCELLING",
+                "message": "Pembatalan backup sudah diminta. Sedang menghentikan proses restic..."
+            })),
+        )
+            .into_response();
+    }
+
+    guard.cancel_requested = true;
+    if let Some(tx) = &guard.backup_cancel_tx {
+        let _ = tx.send(true);
+    }
+
+    (
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "status": "CANCELLING",
+            "message": "Permintaan pembatalan backup dikirim. Menghentikan proses restic..."
+        })),
+    )
+        .into_response()
+}
+
+async fn update_destination_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<UpdateDestinationRequest>,
+) -> impl IntoResponse {
+    let new_path = req.repository_path.trim().to_string();
+    if new_path.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Path tujuan backup tidak boleh kosong." })),
+        )
+            .into_response();
+    }
+
+    let (mut cfg_to_save, config_path) = {
+        let guard = state.lock().await;
+        if guard.status == AgentStatus::Running {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "Tidak dapat mengganti tujuan backup saat backup/restore sedang berjalan."
+                })),
+            )
+                .into_response();
+        }
+        (guard.config.clone(), guard.config_path.clone())
+    };
+
+    cfg_to_save.repository.path = new_path.clone();
+    let cfg_clone = cfg_to_save.clone();
+    let path_clone = config_path.clone();
+    match tokio::task::spawn_blocking(move || cfg_clone.save(&path_clone)).await {
+        Ok(Ok(())) => {
+            let mut guard = state.lock().await;
+            guard.config.repository.path = new_path.clone();
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "repository_path": new_path,
+                    "message": format!("Tujuan backup disimpan ke {new_path}")
+                })),
+            )
+                .into_response()
+        }
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menyimpan config.toml: {err:#}") })),
+        )
+            .into_response(),
+        Err(join_err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {join_err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn check_update_handler(State(state): State<SharedState>) -> impl IntoResponse {
+    let (config, config_path, running_as_service) = {
+        let guard = state.lock().await;
+        (
+            guard.config.clone(),
+            guard.config_path.clone(),
+            guard.running_as_service,
+        )
+    };
+    let report = updater::check_for_updates(&config, &config_path, running_as_service).await;
+    (StatusCode::OK, Json(report))
+}
+
+async fn save_update_config_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<UpdateSettingsRequest>,
+) -> impl IntoResponse {
+    let (mut cfg, config_path) = {
+        let guard = state.lock().await;
+        (guard.config.clone(), guard.config_path.clone())
+    };
+
+    if let Some(repo) = req.github_repo {
+        cfg.update.github_repo = repo.trim().to_string();
+    }
+    if let Some(local_p) = req.local_binary_path {
+        cfg.update.local_binary_path = local_p.trim().to_string();
+    }
+
+    let cfg_for_save = cfg.clone();
+    let path_for_save = config_path.clone();
+    match tokio::task::spawn_blocking(move || cfg_for_save.save(&path_for_save)).await {
+        Ok(Ok(())) => {
+            let mut guard = state.lock().await;
+            guard.config.update = cfg.update.clone();
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "github_repo": cfg.update.github_repo,
+                    "local_binary_path": cfg.update.local_binary_path,
+                    "message": "Pengaturan sumber update berhasil disimpan."
+                })),
+            )
+                .into_response()
+        }
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menyimpan config.toml: {err:#}") })),
+        )
+            .into_response(),
+        Err(join_err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {join_err}") })),
+        )
+            .into_response(),
+    }
+}
+
+fn trigger_interactive_shutdown_if_needed(
+    running_as_service: bool,
+    shutdown_tx: Option<Arc<watch::Sender<bool>>>,
+) {
+    if !running_as_service {
+        if let Some(tx) = shutdown_tx {
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                let _ = tx.send(true);
+            });
+        }
+    }
+}
+
+async fn apply_update_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<ApplyUpdateRequest>,
+) -> impl IntoResponse {
+    let (config, config_path, db_path, running_as_service, shutdown_tx) = {
+        let guard = state.lock().await;
+        if guard.status == AgentStatus::Running {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "Tidak dapat update saat proses backup/restore sedang berjalan. Tunggu selesai atau batalkan terlebih dahulu."
+                })),
+            )
+                .into_response();
+        }
+        (
+            guard.config.clone(),
+            guard.config_path.clone(),
+            guard.db_path.clone(),
+            guard.running_as_service,
+            guard.shutdown_tx.clone(),
+        )
+    };
+
+    let source = req.source.trim().to_lowercase();
+    let staged_res = match source.as_str() {
+        "github" => {
+            let url = if let Some(u) = req.download_url.filter(|s| !s.trim().is_empty()) {
+                u
+            } else {
+                let check =
+                    updater::check_for_updates(&config, &config_path, running_as_service).await;
+                match check.github_download_url {
+                    Some(u) => u,
+                    None => {
+                        return (
+                            StatusCode::BAD_REQUEST,
+                            Json(json!({
+                                "error": check.github_error.unwrap_or_else(|| "Tidak ditemukan asset kevbean-backup.exe pada GitHub Release terbaru.".to_string())
+                            })),
+                        )
+                            .into_response();
+                    }
+                }
+            };
+            updater::stage_from_url(&url, &config_path).await
+        }
+        "url" => {
+            let Some(url) = req.download_url.filter(|s| !s.trim().is_empty()) else {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": "URL download update kosong." })),
+                )
+                    .into_response();
+            };
+            updater::stage_from_url(&url, &config_path).await
+        }
+        "local" => {
+            let raw_path = req
+                .local_path
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| config.update.local_binary_path.clone());
+            if raw_path.trim().is_empty() {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": "Path file kevbean-backup.exe lokal belum diisi." })),
+                )
+                    .into_response();
+            }
+            let local_pb = PathBuf::from(raw_path.trim());
+            let cfg_clone = config_path.clone();
+            match tokio::task::spawn_blocking(move || {
+                updater::stage_from_local_path(&local_pb, &cfg_clone)
+            })
+            .await
+            {
+                Ok(r) => r,
+                Err(e) => Err(anyhow::anyhow!("Task staging error: {e}")),
+            }
+        }
+        other => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("Sumber update tidak dikenal: '{other}'") })),
+            )
+                .into_response();
+        }
+    };
+
+    let staged_exe = match staged_res {
+        Ok(p) => p,
+        Err(err) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("{err:#}") })),
+            )
+                .into_response();
+        }
+    };
+
+    if let Err(err) =
+        updater::launch_detached_self_update(&staged_exe, &config_path, &db_path, running_as_service)
+    {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal memulai proses self-update: {err:#}") })),
+        )
+            .into_response();
+    }
+
+    trigger_interactive_shutdown_if_needed(running_as_service, shutdown_tx);
+
+    (
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "status": "UPDATING",
+            "message": "Update sedang diterapkan. Agent akan restart otomatis dalam beberapa detik..."
+        })),
+    )
+        .into_response()
+}
+
+async fn upload_update_handler(
+    State(state): State<SharedState>,
+    body: Bytes,
+) -> impl IntoResponse {
+    if body.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "File upload kosong." })),
+        )
+            .into_response();
+    }
+
+    let (config_path, db_path, running_as_service, shutdown_tx) = {
+        let guard = state.lock().await;
+        if guard.status == AgentStatus::Running {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({
+                    "error": "Tidak dapat update saat proses backup/restore sedang berjalan."
+                })),
+            )
+                .into_response();
+        }
+        (
+            guard.config_path.clone(),
+            guard.db_path.clone(),
+            guard.running_as_service,
+            guard.shutdown_tx.clone(),
+        )
+    };
+
+    let cfg_clone = config_path.clone();
+    let staged_res =
+        tokio::task::spawn_blocking(move || updater::stage_from_bytes(&body, &cfg_clone)).await;
+
+    let staged_exe = match staged_res {
+        Ok(Ok(p)) => p,
+        Ok(Err(err)) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("{err:#}") })),
+            )
+                .into_response();
+        }
+        Err(join_err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("Internal upload error: {join_err}") })),
+            )
+                .into_response();
+        }
+    };
+
+    if let Err(err) =
+        updater::launch_detached_self_update(&staged_exe, &config_path, &db_path, running_as_service)
+    {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal memulai proses self-update: {err:#}") })),
+        )
+            .into_response();
+    }
+
+    trigger_interactive_shutdown_if_needed(running_as_service, shutdown_tx);
+
+    (
+        StatusCode::ACCEPTED,
+        Json(json!({
+            "status": "UPDATING",
+            "message": "File kevbean-backup.exe diterima. Mengganti binary dan me-restart agent otomatis..."
         })),
     )
         .into_response()

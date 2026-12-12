@@ -76,3 +76,9 @@ feeds_dir = "feeds"
 auto_quarantine = true
 max_scan_file_mb = 32
 feed_sync_interval_hours = 6
+
+[update]
+# GitHub repository (owner/repo) for 1-click online release updates
+github_repo = "gunamulyaa/Kevbean-backup"
+# Optional local path to a newer kevbean-backup.exe for 1-click offline/dev updates
+local_binary_path = ""

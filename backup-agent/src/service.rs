@@ -85,6 +85,19 @@ if (-not (Test-Path $ConfigDest)) {
     Write-Host "      -> Config sudah ada, dipertahankan (tidak ditimpa)." -ForegroundColor DarkGray
 }
 
+$srcRulesDir = Join-Path $PSScriptRoot "rules"
+if (Test-Path $srcRulesDir) {
+    $destRulesDir = Join-Path $DataDir "rules"
+    New-Item -ItemType Directory -Path $destRulesDir -Force | Out-Null
+    Get-ChildItem -Path $srcRulesDir -File | ForEach-Object {
+        $targetRule = Join-Path $destRulesDir $_.Name
+        if (-not (Test-Path $targetRule)) {
+            Copy-Item -Path $_.FullName -Destination $targetRule
+        }
+    }
+    Write-Host "      -> YARA rules disiapkan di $destRulesDir" -ForegroundColor DarkGray
+}
+
 # 7. Tambahkan C:\Program Files\KevbeanBackupAgent ke System PATH (idempoten)
 Write-Host "[5/6] Memastikan $InstallDir terdaftar pada System PATH..." -ForegroundColor Cyan
 $currentMachinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -485,6 +498,7 @@ mod win_impl {
             db_path,
             true,
             shutdown_rx,
+            None,
         ));
 
         let _ = status_handle.set_service_status(ServiceStatus {

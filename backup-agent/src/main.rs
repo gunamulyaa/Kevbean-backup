@@ -5,6 +5,7 @@ mod edr;
 mod restore;
 mod scheduler;
 mod service;
+mod updater;
 mod web;
 
 use anyhow::{Context, Result};
@@ -109,16 +110,25 @@ fn main() -> Result<()> {
     let rt = tokio::runtime::Runtime::new().context("Gagal membuat Tokio runtime")?;
     rt.block_on(async move {
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
+        let shutdown_tx = Arc::new(shutdown_tx);
+        let ctrl_c_tx = Arc::clone(&shutdown_tx);
         tokio::spawn(async move {
             if let Err(err) = tokio::signal::ctrl_c().await {
                 eprintln!("Gagal mendengarkan sinyal Ctrl+C: {err}");
                 return;
             }
             println!("\nMenerima sinyal Ctrl+C, menghentikan Local Backup Agent...");
-            let _ = shutdown_tx.send(true);
+            let _ = ctrl_c_tx.send(true);
         });
 
-        run_agent_runtime(config_path, db_path, opts.run_as_service, shutdown_rx).await
+        run_agent_runtime(
+            config_path,
+            db_path,
+            opts.run_as_service,
+            shutdown_rx,
+            Some(shutdown_tx),
+        )
+        .await
     })
 }
 
@@ -127,6 +137,7 @@ pub async fn run_agent_runtime(
     db_path: PathBuf,
     running_as_service: bool,
     mut shutdown_rx: watch::Receiver<bool>,
+    shutdown_tx: Option<Arc<watch::Sender<bool>>>,
 ) -> Result<()> {
     let config = Config::load(&config_path)?;
     let db = Database::new(&db_path)?;
@@ -165,6 +176,7 @@ pub async fn run_agent_runtime(
         config_path.clone(),
         db_path.clone(),
         running_as_service,
+        shutdown_tx,
     )));
 
     // Jalankan modul EDR / Antivirus / Vulnerability Scanner secara terisolasi (fault-isolated):

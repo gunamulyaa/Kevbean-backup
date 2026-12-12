@@ -25,13 +25,16 @@ It combines encrypted Restic backups (File/Folder, Volume, and BMR restores) wit
 - **Smart Restic Backups**:
   - Uses Restic compression (`--compression max` / `auto` / `off`), cache exclusions (`--exclude-caches`), and Windows cloud-file skipping (`--exclude-cloud-files` for OneDrive placeholders).
   - Checks external target drives (e.g. `F:/restic-repo`) before running and automatically runs `restic init` if the drive is mounted but uninitialized.
-  - Handles partial backups cleanly (`SUCCESS`, `PARTIAL`, or `FAILED`) with concise logs in SQLite.
+  - Handles partial and cancelled backups cleanly (`SUCCESS`, `PARTIAL`, `CANCELLED`, or `FAILED`) with concise logs in SQLite.
+- **Cancel Running Backup**: Stop an active manual or scheduled backup directly from the dashboard header or live progress panel, with automatic `restic unlock` to clear stale repository locks.
+- **Dynamic Backup Destination**: Change the target Restic repository path directly in the **Backup** tab (with quick-pick buttons for detected drives) and save straight to `config.toml` without restarting the agent.
 - **Windows VSS (`--use-fs-snapshot`)**: Backs up open/in-use files consistently when running as Administrator or `LocalSystem`, with optional non-admin fallback.
 - **Restore Center (3 Modes)**:
   - **File / Folder Restore**: Browse or search snapshots and restore selected files/folders.
   - **Volume Restore**: Restore a snapshot volume to a target drive/mountpoint with live OS-drive protection.
   - **BMR (Bare-Metal Recovery)**: Capture host OS/disk layout (`bmr_profile.json`) and generate downloadable WinPE PowerShell or Linux Live Bash recovery scripts.
 - **Automatic Scheduler**: Supports **Daily**, **Multiple Times / Day** (fixed times or interval hours), and **Weekly** schedules with live hot-reload from the UI.
+- **1-Click Self-Update (No Reinstall Needed)**: Update `kevbean-backup.exe` directly from the Web Dashboard (**Update** button in the top bar or **Schedule & App → App Update**) via **GitHub Releases**, **Direct `.exe` Upload**, or a configured **Local Build Path**—automatically backing up the old binary (`.bak` with auto-rollback on startup failure), swapping the executable, and restarting the Windows Service.
 - **Native Background Service**: Runs natively as a **Windows Service** (`KevbeanBackupAgent` under `LocalSystem` with auto-restart) or **Linux `systemd`** service, with dynamic `--config` and `--db-path` support.
 
 ### Security & EDR (Fault-Isolated)
@@ -100,10 +103,14 @@ quarantine_dir = "quarantine"
 feeds_dir = "feeds"
 auto_quarantine = true
 max_scan_file_mb = 32
-feed_sync_interval_hours = 24
+feed_sync_interval_hours = 6
+
+[update]
+github_repo = "gunamulyaa/Kevbean-backup"  # Used for 1-click GitHub Release updates
+local_binary_path = ""                     # Optional local kevbean-backup.exe path for offline/dev sync
 ```
 
-> **Security Note:** Never commit your real `config.toml`, passwords, `backup_history.db*`, `quarantine/`, or `feeds/` to Git (all are excluded by `backup-agent/.gitignore`).
+> **Security Note:** Never commit your real `config.toml`, passwords, `backup_history.db*`, `quarantine/`, `feeds/`, or `update-staging/` to Git (all are excluded by `backup-agent/.gitignore`).
 
 ### 3. Build & Run
 
@@ -154,19 +161,24 @@ Open the **Security & EDR** tab to view the alert under **Security Events** and 
 
 | Endpoint | Method | Description |
 | --- | --- | --- |
-| `/api/status` | `GET` | Agent backup/restore live status & configuration flags |
-| `/api/backup` | `POST` | Trigger manual Restic backup |
+| `/api/status` | `GET` | Agent backup/restore live status, app version, repository path & configuration flags |
+| `/api/backup/now` | `POST` | Trigger manual Restic backup |
+| `/api/backup/cancel` | `POST` | Cancel an active backup and automatically run `restic unlock` |
+| `/api/backup/destination` | `POST` | Update the backup repository path in memory and persist to `config.toml` |
 | `/api/history` | `GET` | Recent backup job history (SQLite) |
 | `/api/snapshots` | `GET` | List Restic snapshots |
 | `/api/restore/*` | `GET/POST` | File/Folder, Volume, and BMR restore endpoints |
+| `/api/update/check` | `GET` | Check running version against GitHub Releases and optional local binary path |
+| `/api/update/config` | `POST` | Save `[update]` settings (`github_repo`, `local_binary_path`) to `config.toml` |
+| `/api/update/apply` | `POST` | Apply 1-click self-update from GitHub, URL, or local path and auto-restart |
+| `/api/update/upload` | `POST` | Upload a new `kevbean-backup.exe` directly from the browser to hot-swap & restart |
 | `/api/edr/summary` | `GET` | EDR status, alert counts, threat feeds metadata, shared exclusions |
 | `/api/edr/events` | `GET` | Security events timeline (`?severity=CRITICAL\|HIGH\|MEDIUM\|LOW\|INFO&limit=N`) |
 | `/api/edr/quarantine` | `GET` | List quarantined items |
 | `/api/edr/quarantine/:id/restore` | `POST` | Restore quarantined item to original path |
-| `/api/edr/quarantine/:id/delete` | `POST` | Permanently delete quarantined `.qvault` file |
+| `/api/edr/quarantine/:id` | `DELETE` | Permanently delete quarantined `.qvault` file |
 | `/api/edr/vulns` | `GET` | Vulnerability, IOC & listening port findings (`?category=CVE\|IOC\|PORT&severity=...`) |
 | `/api/edr/scan` | `POST` | Trigger manual EDR scan (`mode`: `full`, `av`, `ports`, `vulns`, `ports_and_vulns`, `sync`) |
-| `/api/edr/feeds/sync` | `POST` | Trigger Threat Intelligence feed sync (with offline fallback) |
 
 ---
 
@@ -196,6 +208,7 @@ Kevbean-backup/
     │   ├── restore.rs                   # Snapshot browser, File/Volume/BMR restore engine
     │   ├── scheduler.rs                 # Automatic local-time backup scheduler
     │   ├── service.rs                   # Native Windows Service & Linux systemd manager
+    │   ├── updater.rs                   # 1-click self-update (GitHub, local path, upload) + .bak rollback
     │   ├── db.rs                        # SQLite schema (backup/restore + EDR/quarantine/vuln/feeds tables)
     │   ├── web.rs                       # Axum HTTP API (Backup, Restore & /api/edr/*) + embedded assets
     │   └── edr/

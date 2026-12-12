@@ -12,8 +12,22 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 Write-Host "[1/3] Building release binary (kevbean-backup.exe)..." -ForegroundColor Cyan
-cargo build --release
+$cargoExe = (Get-Command cargo.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
+if (-not $cargoExe -and (Test-Path "$env:USERPROFILE\.cargo\bin\cargo.exe")) {
+    $cargoExe = "$env:USERPROFILE\.cargo\bin\cargo.exe"
+}
+if (-not $cargoExe) { throw "cargo.exe tidak ditemukan di PATH atau %USERPROFILE%\.cargo\bin" }
+& $cargoExe build --release
 if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+
+$appVersion = "0.2.0"
+$cargoToml = Join-Path $PSScriptRoot "Cargo.toml"
+if (Test-Path $cargoToml) {
+    $verMatch = Select-String -Path $cargoToml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+    if ($verMatch) {
+        $appVersion = $verMatch.Matches[0].Groups[1].Value
+    }
+}
 
 $distDir = Join-Path $PSScriptRoot "dist"
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
@@ -34,8 +48,18 @@ if ($cfgSrc) {
     Copy-Item $cfgSrc (Join-Path $distDir "config.toml") -Force
 }
 
+$rulesSrc = Join-Path $PSScriptRoot "rules"
+if (Test-Path $rulesSrc) {
+    $distRules = Join-Path $distDir "rules"
+    New-Item -ItemType Directory -Path $distRules -Force | Out-Null
+    Copy-Item (Join-Path $rulesSrc "*") $distRules -Recurse -Force
+}
+
 $restic = (Get-Command restic.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
-if ($restic) {
+if (-not $restic -and (Test-Path (Join-Path $distDir "restic.exe"))) {
+    $restic = Join-Path $distDir "restic.exe"
+}
+if ($restic -and ($restic -ne (Join-Path $distDir "restic.exe"))) {
     Copy-Item $restic (Join-Path $distDir "restic.exe") -Force
 }
 
@@ -57,9 +81,17 @@ if ($iscc -and $restic) {
         Join-Path $PSScriptRoot "kevbean.ico"
     }
     $issPath = Join-Path $PSScriptRoot "installer\KevbeanBackupAgent.iss"
-    Write-Host "[3/3] Packaging KevbeanBackupAgent-Setup.exe via Inno Setup..." -ForegroundColor Cyan
-    & $iscc "/DProjectDir=$PSScriptRoot" "/DResticPath=$restic" "/DIconPath=$iconPath" $issPath
-    if ($LASTEXITCODE -ne 0) { throw "ISCC build failed" }
+    Write-Host "[3/3] Packaging KevbeanBackupAgent-Setup.exe (v$appVersion) via Inno Setup..." -ForegroundColor Cyan
+    $isccOk = $false
+    for ($try = 1; $try -le 2; $try++) {
+        & $iscc "/DProjectDir=$PSScriptRoot" "/DResticPath=$restic" "/DIconPath=$iconPath" "/DMyAppVersion=$appVersion" $issPath
+        if ($LASTEXITCODE -eq 0) { $isccOk = $true; break }
+        if ($try -lt 2) {
+            Write-Host "      -> ISCC retry (kemungkinan file lock sementara dari antivirus)..." -ForegroundColor Yellow
+            Start-Sleep -Seconds 2
+        }
+    }
+    if (-not $isccOk) { throw "ISCC build failed" }
 } else {
     Write-Host "[3/3] Inno Setup not found (skipping GUI Setup.exe; portable dist/ package is ready)." -ForegroundColor Yellow
 }

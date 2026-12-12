@@ -5,9 +5,10 @@ use chrono::Utc;
 use serde::Deserialize;
 use std::path::Path;
 use std::process::Stdio;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
+use tokio::sync::watch;
 
 #[derive(Debug, Deserialize)]
 struct ResticStatus {
@@ -45,7 +46,7 @@ struct ResticSummary {
 }
 
 struct BackupOutcome {
-    status: &'static str, // "SUCCESS" | "PARTIAL" | "FAILED"
+    status: &'static str, // "SUCCESS" | "PARTIAL" | "FAILED" | "CANCELLED"
     snapshot_created: bool,
     files_new: i64,
     files_changed: i64,
@@ -53,6 +54,19 @@ struct BackupOutcome {
     duration_secs: f64,
     error_message: Option<String>,
     used_vss: bool,
+}
+
+fn cancelled_outcome(started_instant: Instant, used_vss: bool) -> BackupOutcome {
+    BackupOutcome {
+        status: "CANCELLED",
+        snapshot_created: false,
+        files_new: 0,
+        files_changed: 0,
+        data_added_bytes: 0,
+        duration_secs: started_instant.elapsed().as_secs_f64(),
+        error_message: Some("Backup dibatalkan oleh pengguna.".to_string()),
+        used_vss,
+    }
 }
 
 /// Menjalankan satu job backup `restic` secara asynchronous (dengan dukungan Windows VSS),
@@ -63,6 +77,7 @@ pub async fn run_backup_job(
     db: Database,
     state: SharedState,
     trigger_source: &str,
+    mut cancel_rx: watch::Receiver<bool>,
 ) {
     let start_time = Utc::now().to_rfc3339();
     let started_instant = Instant::now();
@@ -75,26 +90,36 @@ pub async fn run_backup_job(
         config.repository.path
     );
 
-    let mut outcome = match ensure_repository_ready(&config).await {
-        Ok(()) => execute_restic(&config, &state, started_instant, want_vss).await,
-        Err(err_msg) => {
-            eprintln!("[backup] Validasi repository gagal: {err_msg}");
-            BackupOutcome {
-                status: "FAILED",
-                snapshot_created: false,
-                files_new: 0,
-                files_changed: 0,
-                data_added_bytes: 0,
-                duration_secs: started_instant.elapsed().as_secs_f64(),
-                error_message: Some(err_msg),
-                used_vss: false,
+    let mut outcome = if *cancel_rx.borrow() {
+        cancelled_outcome(started_instant, want_vss)
+    } else {
+        match ensure_repository_ready(&config, &mut cancel_rx).await {
+            Ok(()) => execute_restic(&config, &state, started_instant, want_vss, &mut cancel_rx).await,
+            Err(err_msg) if err_msg == "CANCELLED" => cancelled_outcome(started_instant, want_vss),
+            Err(err_msg) => {
+                eprintln!("[backup] Validasi repository gagal: {err_msg}");
+                BackupOutcome {
+                    status: "FAILED",
+                    snapshot_created: false,
+                    files_new: 0,
+                    files_changed: 0,
+                    data_added_bytes: 0,
+                    duration_secs: started_instant.elapsed().as_secs_f64(),
+                    error_message: Some(err_msg),
+                    used_vss: false,
+                }
             }
         }
     };
 
-    // Fallback tanpa VSS HANYA jika snapshot gagal total dibuat (bukan exit code 3 / PARTIAL)
+    // Fallback tanpa VSS HANYA jika snapshot gagal total dibuat (bukan exit code 3 / PARTIAL / CANCELLED)
     // DAN pesan error secara spesifik menunjukkan kegagalan hak akses VSS.
-    if !outcome.snapshot_created && want_vss && config.backup.vss_fallback {
+    if outcome.status != "CANCELLED"
+        && !*cancel_rx.borrow()
+        && !outcome.snapshot_created
+        && want_vss
+        && config.backup.vss_fallback
+    {
         let is_vss_perm_err = outcome
             .error_message
             .as_deref()
@@ -111,7 +136,8 @@ pub async fn run_backup_job(
             eprintln!(
                 "[backup] Peringatan VSS: hak akses tidak mencukupi (jalankan sebagai Administrator atau Windows Service agar VSS aktif). Mencoba ulang tanpa VSS..."
             );
-            let mut retry = execute_restic(&config, &state, started_instant, false).await;
+            let mut retry =
+                execute_restic(&config, &state, started_instant, false, &mut cancel_rx).await;
             if retry.snapshot_created {
                 let note = "Catatan: Backup berjalan tanpa VSS (fallback non-Admin). Jalankan sebagai Windows Service (LocalSystem) atau Administrator agar VSS aktif penuh.";
                 retry.error_message = Some(match retry.error_message {
@@ -163,8 +189,10 @@ pub async fn run_backup_job(
     guard.active_target_path = None;
     guard.current_file = None;
     guard.seconds_remaining = None;
+    guard.cancel_requested = false;
+    guard.backup_cancel_tx = None;
     guard.last_status = Some(new_job.status);
-    guard.last_error = if outcome.status == "SUCCESS" {
+    guard.last_error = if outcome.status == "SUCCESS" || outcome.status == "CANCELLED" {
         None
     } else {
         outcome.error_message
@@ -188,7 +216,13 @@ fn is_remote_repo_url(repo_path: &str) -> bool {
 
 /// Validates that the target local/external drive (e.g., `F:\`) is mounted/attached,
 /// and automatically runs `restic init` if the repository folder has not yet been initialized.
-async fn ensure_repository_ready(config: &Config) -> Result<(), String> {
+async fn ensure_repository_ready(
+    config: &Config,
+    cancel_rx: &mut watch::Receiver<bool>,
+) -> Result<(), String> {
+    if *cancel_rx.borrow() {
+        return Err("CANCELLED".to_string());
+    }
     let repo_raw = config.repository.path.trim();
     if repo_raw.is_empty() {
         return Err("Konfigurasi repository.path pada config.toml kosong.".to_string());
@@ -228,18 +262,30 @@ async fn ensure_repository_ready(config: &Config) -> Result<(), String> {
         ));
     }
 
-    let init_output = Command::new(crate::config::resolve_restic_binary())
+    let init_child = Command::new(crate::config::resolve_restic_binary())
         .args(["-r", repo_raw, "init"])
         .env("RESTIC_PASSWORD", &config.repository.password)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .output()
-        .await
+        .kill_on_drop(true)
+        .spawn()
         .map_err(|err| {
             format!(
                 "Gagal menjalankan 'restic init' otomatis untuk '{repo_raw}'. Pastikan restic terinstal: {err}"
             )
         })?;
+
+    let init_output = tokio::select! {
+        res = init_child.wait_with_output() => {
+            res.map_err(|err| format!("Gagal menunggu proses 'restic init': {err}"))?
+        }
+        changed = cancel_rx.changed() => {
+            if changed.is_ok() && *cancel_rx.borrow() {
+                return Err("CANCELLED".to_string());
+            }
+            return Err("CANCELLED".to_string());
+        }
+    };
 
     if !init_output.status.success() {
         let stderr = String::from_utf8_lossy(&init_output.stderr);
@@ -259,12 +305,46 @@ async fn ensure_repository_ready(config: &Config) -> Result<(), String> {
     Ok(())
 }
 
+/// Cleans up stale Restic repository locks after a user-requested backup cancellation.
+async fn unlock_repository_after_cancel(config: &Config) {
+    let repo_raw = config.repository.path.trim();
+    if repo_raw.is_empty() {
+        return;
+    }
+    let unlock_fut = Command::new(crate::config::resolve_restic_binary())
+        .args(["-r", repo_raw, "unlock"])
+        .env("RESTIC_PASSWORD", &config.repository.password)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .status();
+
+    match tokio::time::timeout(Duration::from_secs(10), unlock_fut).await {
+        Ok(Ok(status)) if status.success() => {
+            println!("[backup] Repository lock dibersihkan otomatis setelah pembatalan (restic unlock).");
+        }
+        Ok(Ok(status)) => {
+            eprintln!("[backup] Peringatan: 'restic unlock' selesai dengan status {status}.");
+        }
+        Ok(Err(err)) => {
+            eprintln!("[backup] Peringatan: gagal menjalankan 'restic unlock': {err}");
+        }
+        Err(_) => {
+            eprintln!("[backup] Peringatan: 'restic unlock' melebihi batas waktu 10 detik.");
+        }
+    }
+}
+
 async fn execute_restic(
     config: &Config,
     state: &SharedState,
     started_instant: Instant,
     use_vss: bool,
+    cancel_rx: &mut watch::Receiver<bool>,
 ) -> BackupOutcome {
+    if *cancel_rx.borrow() {
+        return cancelled_outcome(started_instant, use_vss);
+    }
     if config.backup.sources.is_empty() {
         return BackupOutcome {
             status: "FAILED",
@@ -366,89 +446,133 @@ async fn execute_restic(
     let mut summary: Option<ResticSummary> = None;
     let mut json_errors: Vec<String> = Vec::new();
     let mut total_json_errors: usize = 0;
+    let mut cancelled = *cancel_rx.borrow();
 
-    if let Some(stdout) = stdout {
-        let mut lines = BufReader::new(stdout).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-
-            match serde_json::from_str::<serde_json::Value>(trimmed) {
-                Ok(val) => match val.get("message_type").and_then(|v| v.as_str()) {
-                    Some("status") => {
-                        if let Ok(st) = serde_json::from_value::<ResticStatus>(val) {
-                            let pct = (st.percent_done * 100.0).clamp(0.0, 100.0);
-                            println!(
-                                "[PROGRES] {:.1}% ({}/{} file)",
-                                pct, st.files_done, st.total_files
-                            );
-
-                            let mut guard = state.lock().await;
-                            guard.progress_percent = pct;
-                            guard.files_done = st.files_done;
-                            guard.total_files = st.total_files;
-                            guard.bytes_done = st.bytes_done;
-                            guard.total_bytes = st.total_bytes;
-                            guard.seconds_elapsed = st.seconds_elapsed;
-                            guard.seconds_remaining = st.seconds_remaining;
-                            guard.current_file = st.current_files.last().cloned();
+    if !cancelled {
+        if let Some(stdout) = stdout {
+            let mut lines = BufReader::new(stdout).lines();
+            loop {
+                tokio::select! {
+                    changed = cancel_rx.changed() => {
+                        if changed.is_ok() && *cancel_rx.borrow() {
+                            cancelled = true;
+                            break;
                         }
                     }
-                    Some("summary") => {
-                        if let Ok(sum) = serde_json::from_value::<ResticSummary>(val) {
-                            println!("\n=== RINGKASAN BACKUP ===");
-                            println!("File Baru      : {}", sum.files_new);
-                            println!("File Berubah   : {}", sum.files_changed);
-                            println!("Data Ditambah  : {} bytes", sum.data_added);
-                            println!("Total Durasi   : {:.2} detik", sum.total_duration);
-
-                            let mut guard = state.lock().await;
-                            guard.progress_percent = 100.0;
-                            if sum.total_files_processed > 0 {
-                                guard.files_done = sum.total_files_processed;
-                                guard.total_files = sum.total_files_processed;
-                            }
-                            if sum.total_bytes_processed > 0 {
-                                guard.bytes_done = sum.total_bytes_processed;
-                                guard.total_bytes = sum.total_bytes_processed;
-                            }
-                            guard.seconds_remaining = Some(0);
-                            guard.current_file = None;
-                            summary = Some(sum);
-                        }
-                    }
-                    Some("error") | Some("exit_error") => {
-                        let msg = val
-                            .get("message")
-                            .and_then(|v| v.as_str())
-                            .or_else(|| {
-                                val.get("error")
-                                    .and_then(|e| e.get("message"))
-                                    .and_then(|v| v.as_str())
-                            })
-                            .unwrap_or(trimmed);
-                        let item = val.get("item").and_then(|v| v.as_str());
-                        let formatted = match item {
-                            Some(it) if !it.is_empty() && !msg.contains(it) => format!("{it}: {msg}"),
-                            _ => msg.to_string(),
+                    line_res = lines.next_line() => {
+                        let Ok(Some(line)) = line_res else {
+                            break;
                         };
-                        total_json_errors += 1;
-                        if json_errors.len() < 25 {
-                            json_errors.push(formatted);
+                        let trimmed = line.trim();
+                        if trimmed.is_empty() {
+                            continue;
+                        }
+
+                        match serde_json::from_str::<serde_json::Value>(trimmed) {
+                            Ok(val) => match val.get("message_type").and_then(|v| v.as_str()) {
+                                Some("status") => {
+                                    if let Ok(st) = serde_json::from_value::<ResticStatus>(val) {
+                                        let pct = (st.percent_done * 100.0).clamp(0.0, 100.0);
+                                        println!(
+                                            "[PROGRES] {:.1}% ({}/{} file)",
+                                            pct, st.files_done, st.total_files
+                                        );
+
+                                        let mut guard = state.lock().await;
+                                        guard.progress_percent = pct;
+                                        guard.files_done = st.files_done;
+                                        guard.total_files = st.total_files;
+                                        guard.bytes_done = st.bytes_done;
+                                        guard.total_bytes = st.total_bytes;
+                                        guard.seconds_elapsed = st.seconds_elapsed;
+                                        guard.seconds_remaining = st.seconds_remaining;
+                                        guard.current_file = st.current_files.last().cloned();
+                                    }
+                                }
+                                Some("summary") => {
+                                    if let Ok(sum) = serde_json::from_value::<ResticSummary>(val) {
+                                        println!("\n=== RINGKASAN BACKUP ===");
+                                        println!("File Baru      : {}", sum.files_new);
+                                        println!("File Berubah   : {}", sum.files_changed);
+                                        println!("Data Ditambah  : {} bytes", sum.data_added);
+                                        println!("Total Durasi   : {:.2} detik", sum.total_duration);
+
+                                        let mut guard = state.lock().await;
+                                        guard.progress_percent = 100.0;
+                                        if sum.total_files_processed > 0 {
+                                            guard.files_done = sum.total_files_processed;
+                                            guard.total_files = sum.total_files_processed;
+                                        }
+                                        if sum.total_bytes_processed > 0 {
+                                            guard.bytes_done = sum.total_bytes_processed;
+                                            guard.total_bytes = sum.total_bytes_processed;
+                                        }
+                                        guard.seconds_remaining = Some(0);
+                                        guard.current_file = None;
+                                        summary = Some(sum);
+                                    }
+                                }
+                                Some("error") | Some("exit_error") => {
+                                    let msg = val
+                                        .get("message")
+                                        .and_then(|v| v.as_str())
+                                        .or_else(|| {
+                                            val.get("error")
+                                                .and_then(|e| e.get("message"))
+                                                .and_then(|v| v.as_str())
+                                        })
+                                        .unwrap_or(trimmed);
+                                    let item = val.get("item").and_then(|v| v.as_str());
+                                    let formatted = match item {
+                                        Some(it) if !it.is_empty() && !msg.contains(it) => format!("{it}: {msg}"),
+                                        _ => msg.to_string(),
+                                    };
+                                    total_json_errors += 1;
+                                    if json_errors.len() < 25 {
+                                        json_errors.push(formatted);
+                                    }
+                                }
+                                _ => {}
+                            },
+                            Err(_) => {
+                                println!("[restic stdout] {trimmed}");
+                            }
                         }
                     }
-                    _ => {}
-                },
-                Err(_) => {
-                    println!("[restic stdout] {trimmed}");
                 }
             }
         }
     }
 
-    let exit_result = child.wait().await;
+    if cancelled || *cancel_rx.borrow() {
+        println!("[backup] Pembatalan backup diminta pengguna. Menghentikan proses restic...");
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        stderr_task.abort();
+        unlock_repository_after_cancel(config).await;
+        return cancelled_outcome(started_instant, use_vss);
+    }
+
+    let exit_result = tokio::select! {
+        res = child.wait() => Some(res),
+        changed = cancel_rx.changed() => {
+            if changed.is_ok() && *cancel_rx.borrow() {
+                None
+            } else {
+                Some(child.wait().await)
+            }
+        }
+    };
+
+    let Some(exit_result) = exit_result else {
+        println!("[backup] Pembatalan backup diminta saat proses restic selesai. Menghentikan...");
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        stderr_task.abort();
+        unlock_repository_after_cancel(config).await;
+        return cancelled_outcome(started_instant, use_vss);
+    };
+
     let stderr_output = stderr_task.await.unwrap_or_default();
     let elapsed_secs = started_instant.elapsed().as_secs_f64();
 

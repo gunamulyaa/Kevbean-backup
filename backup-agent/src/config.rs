@@ -18,6 +18,31 @@ pub struct Config {
     pub schedule: ScheduleConfig,
     #[serde(default)]
     pub security: SecurityConfig,
+    #[serde(default)]
+    pub update: UpdateConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateConfig {
+    /// GitHub repository in `owner/repo` format used to check/download latest releases.
+    #[serde(default = "default_github_repo")]
+    pub github_repo: String,
+    /// Optional local path to a newer `kevbean-backup.exe` (for 1-click local/offline updates).
+    #[serde(default)]
+    pub local_binary_path: String,
+}
+
+impl Default for UpdateConfig {
+    fn default() -> Self {
+        Self {
+            github_repo: default_github_repo(),
+            local_binary_path: String::new(),
+        }
+    }
+}
+
+fn default_github_repo() -> String {
+    "gunamulyaa/Kevbean-backup".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

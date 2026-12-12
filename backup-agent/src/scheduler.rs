@@ -243,6 +243,7 @@ pub async fn run_scheduler_loop(state: SharedState, mut shutdown_rx: watch::Rece
                         );
                         None
                     } else {
+                        let (cancel_tx, cancel_rx) = watch::channel(false);
                         guard.status = AgentStatus::Running;
                         guard.active_operation = Some(AgentOperation::Backup);
                         guard.active_restore_type = None;
@@ -260,18 +261,21 @@ pub async fn run_scheduler_loop(state: SharedState, mut shutdown_rx: watch::Rece
                         guard.started_at = Some(now_utc.clone());
                         guard.last_scheduled_run = Some(now_utc);
                         guard.last_error = None;
-                        Some((guard.config.clone(), guard.db.clone()))
+                        guard.cancel_requested = false;
+                        guard.backup_cancel_tx = Some(cancel_tx);
+                        Some((guard.config.clone(), guard.db.clone(), cancel_rx))
                     }
                 };
 
-                if let Some((config, db)) = maybe_job {
+                if let Some((config, db, cancel_rx)) = maybe_job {
                     println!(
                         "[scheduler] Memicu backup terjadwal ({})...",
                         describe_schedule(&schedule_cfg)
                     );
                     let state_clone = Arc::clone(&state);
                     tokio::spawn(async move {
-                        backup::run_backup_job(config, db, state_clone, "SCHEDULED").await;
+                        backup::run_backup_job(config, db, state_clone, "SCHEDULED", cancel_rx)
+                            .await;
                     });
                 }
             }

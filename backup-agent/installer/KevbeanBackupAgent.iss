@@ -6,7 +6,9 @@
 ; ==============================================================================
 
 #define MyAppName "Kevbean Local Backup Agent"
-#define MyAppVersion "0.1.0"
+#ifndef MyAppVersion
+#define MyAppVersion "0.2.0"
+#endif
 #define MyAppPublisher "Kevbean"
 #define MyAppURL "http://127.0.0.1:8080"
 
@@ -39,6 +41,7 @@ Name: "desktopicon"; Description: "Create a &Desktop shortcut to open the Backup
 Source: "{#ProjectDir}\target\release\kevbean-backup.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#ResticPath}"; DestDir: "{app}"; DestName: "restic.exe"; Flags: ignoreversion
 Source: "{#ProjectDir}\config.example.toml"; DestDir: "{commonappdata}\KevbeanBackupAgent"; DestName: "config.toml"; Flags: onlyifdoesntexist
+Source: "{#ProjectDir}\rules\*"; DestDir: "{commonappdata}\KevbeanBackupAgent\rules"; Flags: ignoreversion recursesubdirs createallsubdirs onlyifdoesntexist
 Source: "{#IconPath}"; DestDir: "{app}"; DestName: "kevbean.ico"; Flags: ignoreversion
 Source: "{#ProjectDir}\installer\Open Dashboard.url"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -62,8 +65,9 @@ var
   ResultCode: Integer;
 begin
   Exec('sc.exe', 'stop KevbeanBackupAgent', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
   Exec('taskkill.exe', '/F /IM kevbean-backup.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec('taskkill.exe', '/F /IM backup-agent.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(600);
+  Sleep(800);
   Result := '';
 end;

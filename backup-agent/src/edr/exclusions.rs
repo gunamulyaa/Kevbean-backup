@@ -39,6 +39,8 @@ impl SharedExclusions {
         // Always exclude config.toml and SQLite DB (+ WAL/SHM)
         Self::push_exact_file(&mut excluded_exact_files, config_path);
         Self::push_exact_file(&mut excluded_exact_files, db_path);
+        let staging_dir = crate::updater::staging_dir_for_config(config_path);
+        Self::push_dir_prefix(&mut excluded_dir_prefixes, &staging_dir);
         let db_str = db_path.to_string_lossy();
         Self::push_exact_file(&mut excluded_exact_files, Path::new(&format!("{db_str}-wal")));
         Self::push_exact_file(&mut excluded_exact_files, Path::new(&format!("{db_str}-shm")));
