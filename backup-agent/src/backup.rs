@@ -84,8 +84,10 @@ pub async fn run_backup_job(
     let want_vss = cfg!(windows) && config.backup.use_vss;
 
     println!(
-        "[backup] Memulai backup ({trigger_source}, vss={want_vss}, compression={}) untuk {:?} -> {} pada {start_time}...",
+        "[backup] Memulai backup ({trigger_source}, vss={want_vss}, compression={}, concurrency={}, skip_dev_caches={}) untuk {:?} -> {} pada {start_time}...",
         config.normalized_compression(),
+        config.normalized_read_concurrency(),
+        config.backup.skip_dev_caches,
         config.backup.sources,
         config.repository.path
     );
@@ -358,15 +360,39 @@ async fn execute_restic(
         };
     }
 
+const DEV_CACHE_EXCLUDES: &[&str] = &[
+    "**/.cargo/**",
+    "**/.rustup/**",
+    "**/.ollama/**",
+    "**/.vscode/extensions/**",
+    "**/.vscode-shared/**",
+    "**/.gradle/caches/**",
+    "**/.m2/repository/**",
+    "**/AppData/Local/npm-cache/**",
+    "**/AppData/Local/pip/Cache/**",
+    "**/AppData/Local/uv/cache/**",
+    "**/AppData/Local/Yarn/Cache/**",
+    "**/AppData/Local/pnpm/store/**",
+    "**/AppData/Local/NuGet/**",
+    "**/AppData/Local/JetBrains/**",
+    "**/AppData/Local/Google/Chrome/User Data/**/Service Worker/CacheStorage/**",
+    "**/AppData/Local/Microsoft/Edge/User Data/**/Service Worker/CacheStorage/**",
+];
+
     let compression = config.normalized_compression();
+    let read_concurrency = config.normalized_read_concurrency();
     let mut args = vec![
         "-r".to_string(),
         config.repository.path.clone(),
         "--compression".to_string(),
         compression.to_string(),
+        "--pack-size".to_string(),
+        "32".to_string(),
         "backup".to_string(),
         "--json".to_string(),
         "--exclude-caches".to_string(),
+        "--read-concurrency".to_string(),
+        read_concurrency.to_string(),
     ];
 
     if cfg!(windows) {
@@ -392,6 +418,13 @@ async fn execute_restic(
         if !exc.trim().is_empty() {
             args.push("--iexclude".to_string());
             args.push(exc.clone());
+        }
+    }
+
+    if config.backup.skip_dev_caches {
+        for dev_exc in DEV_CACHE_EXCLUDES {
+            args.push("--iexclude".to_string());
+            args.push((*dev_exc).to_string());
         }
     }
 

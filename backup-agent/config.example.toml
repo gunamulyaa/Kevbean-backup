@@ -47,8 +47,12 @@ excludes = [
 use_vss = true
 # Fall back automatically if running interactively without Administrator rights
 vss_fallback = true
-# Restic compression mode: "max" | "auto" | "off"
-compression = "max"
+# Restic compression mode: "auto" (recommended, fast) | "off" (fastest) | "max" (smallest, slow)
+compression = "auto"
+# Parallel file readers for faster small-file throughput (1..16, default 4)
+read_concurrency = 4
+# Skip heavy regeneratable dev/toolchain caches (.cargo, .rustup, .ollama, .vscode extensions, etc.)
+skip_dev_caches = true
 
 [schedule]
 enabled = false

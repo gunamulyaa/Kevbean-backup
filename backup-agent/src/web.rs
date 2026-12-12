@@ -64,6 +64,9 @@ pub struct StatusResponse {
     pub cancel_requested: bool,
     pub repository_path: String,
     pub backup_sources: Vec<String>,
+    pub compression: String,
+    pub read_concurrency: u32,
+    pub skip_dev_caches: bool,
     pub app_version: String,
 }
 
@@ -167,6 +170,9 @@ impl AppState {
             cancel_requested: self.cancel_requested,
             repository_path: self.config.repository.path.clone(),
             backup_sources: self.config.backup.sources.clone(),
+            compression: self.config.normalized_compression().to_string(),
+            read_concurrency: self.config.normalized_read_concurrency(),
+            skip_dev_caches: self.config.backup.skip_dev_caches,
             app_version: updater::CURRENT_VERSION.to_string(),
         }
     }
@@ -197,6 +203,9 @@ struct UpdateScheduleRequest {
 #[derive(Debug, Deserialize)]
 struct UpdateDestinationRequest {
     repository_path: String,
+    compression: Option<String>,
+    read_concurrency: Option<u32>,
+    skip_dev_caches: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -496,17 +505,43 @@ async fn update_destination_handler(
     };
 
     cfg_to_save.repository.path = new_path.clone();
+    if let Some(comp) = req.compression.as_deref() {
+        cfg_to_save.backup.compression = match comp.trim().to_lowercase().as_str() {
+            "auto" => "auto".to_string(),
+            "fastest" => "fastest".to_string(),
+            "off" => "off".to_string(),
+            "max" => "max".to_string(),
+            _ => "auto".to_string(),
+        };
+    }
+    if let Some(rc) = req.read_concurrency {
+        cfg_to_save.backup.read_concurrency = rc.clamp(1, 16);
+    }
+    if let Some(skip) = req.skip_dev_caches {
+        cfg_to_save.backup.skip_dev_caches = skip;
+    }
+
+    let final_comp = cfg_to_save.normalized_compression().to_string();
+    let final_rc = cfg_to_save.normalized_read_concurrency();
+    let final_skip = cfg_to_save.backup.skip_dev_caches;
+
     let cfg_clone = cfg_to_save.clone();
     let path_clone = config_path.clone();
     match tokio::task::spawn_blocking(move || cfg_clone.save(&path_clone)).await {
         Ok(Ok(())) => {
             let mut guard = state.lock().await;
             guard.config.repository.path = new_path.clone();
+            guard.config.backup.compression = final_comp.clone();
+            guard.config.backup.read_concurrency = final_rc;
+            guard.config.backup.skip_dev_caches = final_skip;
             (
                 StatusCode::OK,
                 Json(json!({
                     "repository_path": new_path,
-                    "message": format!("Tujuan backup disimpan ke {new_path}")
+                    "compression": final_comp,
+                    "read_concurrency": final_rc,
+                    "skip_dev_caches": final_skip,
+                    "message": format!("Pengaturan backup disimpan ({new_path}, compression={final_comp}, concurrency={final_rc}).")
                 })),
             )
                 .into_response()

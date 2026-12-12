@@ -218,12 +218,12 @@
         </div>
       </section>
 
-      <!-- Backup Destination Card -->
-      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+      <!-- Backup Destination & Speed Card -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-forest">Backup Destination (Repository)</h2>
-            <p class="text-xs text-forest/60">Choose the drive or folder where encrypted Restic snapshots are stored</p>
+            <h2 class="text-sm font-bold text-forest">Backup Destination &amp; Speed</h2>
+            <p class="text-xs text-forest/60">Choose where encrypted Restic snapshots are stored and tune backup speed</p>
           </div>
           <button
             onclick="loadBackupDestDrives()"
@@ -245,7 +245,7 @@
             onclick="saveBackupDestination()"
             class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
-            Save Destination
+            Save Settings
           </button>
         </div>
 
@@ -253,6 +253,47 @@
           <div class="text-[11px] font-medium text-forest/60">Quick pick detected drive (sets <span class="font-mono">&lt;Drive&gt;:/restic-repo</span>):</div>
           <div id="backup-dest-drives" class="flex flex-wrap gap-2">
             <span class="text-xs text-forest/45">Detecting drives...</span>
+          </div>
+        </div>
+
+        <!-- Speed & Compression Controls -->
+        <div class="pt-3 border-t border-sage/70 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="backup-compression-select" class="block text-[11px] font-semibold text-forest/75 mb-1">Compression Mode</label>
+              <select
+                id="backup-compression-select"
+                onchange="onBackupPerfChanged()"
+                class="w-full rounded-xl bg-canvas border border-mint/70 px-3 py-2 text-xs font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-olive/40 disabled:opacity-60"
+              >
+                <option value="auto">Auto — Fast &amp; Balanced (Recommended)</option>
+                <option value="fastest">Fastest — Light Compression, Very Fast</option>
+                <option value="off">Off — Maximum Speed (No Compression)</option>
+                <option value="max">Max — Smallest Size (5x–15x Slower)</option>
+              </select>
+            </div>
+            <div>
+              <label for="backup-concurrency-select" class="block text-[11px] font-semibold text-forest/75 mb-1">Parallel File Readers</label>
+              <select
+                id="backup-concurrency-select"
+                onchange="onBackupPerfChanged()"
+                class="w-full rounded-xl bg-canvas border border-mint/70 px-3 py-2 text-xs font-mono font-semibold text-forest focus:outline-none focus:ring-2 focus:ring-olive/40 disabled:opacity-60"
+              >
+                <option value="2">2 files (Low I/O)</option>
+                <option value="4">4 files (Recommended)</option>
+                <option value="6">6 files (Fast NVMe)</option>
+                <option value="8">8 files (Max Throughput)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2.5 cursor-pointer text-xs text-forest">
+            <input id="backup-skip-dev-caches" type="checkbox" checked onchange="onBackupPerfChanged()" class="mt-0.5 accent-olive" />
+            <span><strong>Skip heavy dev &amp; app caches</strong> (<code class="font-mono text-[11px]">.cargo</code>, <code class="font-mono text-[11px]">.rustup</code>, <code class="font-mono text-[11px]">.ollama</code>, <code class="font-mono text-[11px]">.vscode/extensions</code>, pip/npm/gradle caches) — dramatically speeds up backups on developer PCs.</span>
+          </label>
+
+          <div id="backup-max-comp-warning" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 text-xs text-amber-900">
+            <strong>Tip:</strong> Compression <code class="font-mono">max</code> is 5x–15x slower on large backups. Switch to <strong>Auto</strong> or <strong>Fastest</strong> and click <strong>Save Settings</strong> for much faster backups.
           </div>
         </div>
       </section>
@@ -1319,6 +1360,9 @@
       const livePanel = document.getElementById('live-progress-panel');
       const destInput = document.getElementById('backup-dest-input');
       const destBtn = document.getElementById('btn-save-dest');
+      const compSel = document.getElementById('backup-compression-select');
+      const concSel = document.getElementById('backup-concurrency-select');
+      const skipDevCb = document.getElementById('backup-skip-dev-caches');
 
       if (data.app_version) {
         const vp = document.getElementById('app-version-pill');
@@ -1333,8 +1377,24 @@
           lastSyncedRepoPath = data.repository_path;
         }
       }
+      if (!backupPerfDirty) {
+        if (data.compression && compSel && document.activeElement !== compSel) {
+          compSel.value = data.compression;
+        }
+        if (data.read_concurrency && concSel && document.activeElement !== concSel) {
+          concSel.value = String(data.read_concurrency);
+        }
+        if (typeof data.skip_dev_caches === 'boolean' && skipDevCb) {
+          skipDevCb.checked = data.skip_dev_caches;
+        }
+      }
+      document.getElementById('backup-max-comp-warning')?.classList.toggle('hidden', (compSel?.value || data.compression) !== 'max');
+
       if (destInput) destInput.disabled = isRunning;
       if (destBtn) destBtn.disabled = isRunning;
+      if (compSel) compSel.disabled = isRunning;
+      if (concSel) concSel.disabled = isRunning;
+      if (skipDevCb) skipDevCb.disabled = isRunning;
 
       if (isRunning) {
         badge.className = isCancelling
@@ -1995,8 +2055,15 @@
     }
 
     let lastSyncedRepoPath = '';
+    let backupPerfDirty = false;
     let lastUpdateCheck = null;
     let waitingForUpdateRestart = false;
+
+    function onBackupPerfChanged() {
+      backupPerfDirty = true;
+      const comp = document.getElementById('backup-compression-select')?.value;
+      document.getElementById('backup-max-comp-warning')?.classList.toggle('hidden', comp !== 'max');
+    }
 
     function openUpdateSection() {
       switchMainTab('schedule');
@@ -2308,6 +2375,9 @@
     async function saveBackupDestination() {
       const inp = document.getElementById('backup-dest-input');
       const btn = document.getElementById('btn-save-dest');
+      const compSel = document.getElementById('backup-compression-select');
+      const concSel = document.getElementById('backup-concurrency-select');
+      const skipDevCb = document.getElementById('backup-skip-dev-caches');
       const repoPath = (inp?.value || '').trim();
       if (!repoPath) {
         showToast('Backup destination path cannot be empty.', 'warning');
@@ -2320,16 +2390,22 @@
         const res = await fetch('/api/backup/destination', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ repository_path: repoPath }),
+          body: JSON.stringify({
+            repository_path: repoPath,
+            compression: compSel?.value || 'auto',
+            read_concurrency: Number(concSel?.value || 4),
+            skip_dev_caches: Boolean(skipDevCb?.checked ?? true),
+          }),
         });
         const payload = await res.json().catch(() => ({}));
         if (res.ok) {
           lastSyncedRepoPath = payload.repository_path || repoPath;
           inp.value = lastSyncedRepoPath;
-          showToast(payload.message || `Backup destination updated to ${lastSyncedRepoPath}.`, 'success');
+          backupPerfDirty = false;
+          showToast(payload.message || `Backup settings updated (${lastSyncedRepoPath}).`, 'success');
           if (restoreTabInitialized) loadSnapshots();
         } else {
-          showToast(payload.error || payload.message || 'Failed to update backup destination.', res.status === 409 ? 'warning' : 'error');
+          showToast(payload.error || payload.message || 'Failed to update backup settings.', res.status === 409 ? 'warning' : 'error');
         }
       } catch {
         showToast('Cannot reach backup agent.', 'error');

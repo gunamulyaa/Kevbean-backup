@@ -23,7 +23,7 @@ It combines encrypted Restic backups (File/Folder, Volume, and BMR restores) wit
 
 ### Backup & Restore
 - **Smart Restic Backups**:
-  - Uses Restic compression (`--compression max` / `auto` / `off`), cache exclusions (`--exclude-caches`), and Windows cloud-file skipping (`--exclude-cloud-files` for OneDrive placeholders).
+  - Uses fast Restic compression (`auto` by default, or `fastest` / `off` / `max`), 32 MiB pack sizes (`--pack-size 32`), configurable parallel file readers (`--read-concurrency`, default `4`), cache exclusions (`--exclude-caches`), optional dev/toolchain cache skipping (`.cargo`, `.rustup`, `.ollama`, `.vscode/extensions`, pip/npm/gradle caches), and Windows cloud-file skipping (`--exclude-cloud-files` for OneDrive placeholders).
   - Checks external target drives (e.g. `F:/restic-repo`) before running and automatically runs `restic init` if the drive is mounted but uninitialized.
   - Handles partial and cancelled backups cleanly (`SUCCESS`, `PARTIAL`, `CANCELLED`, or `FAILED`) with concise logs in SQLite.
 - **Cancel Running Backup**: Stop an active manual or scheduled backup directly from the dashboard header or live progress panel, with automatic `restic unlock` to clear stale repository locks.
@@ -86,7 +86,9 @@ sources = ["C:/Users/YourUsername"]
 excludes = ["**/AppData/Local/Temp/**", "**/node_modules/**", "**/target/**", "*.tmp"]
 use_vss = true
 vss_fallback = true
-compression = "max"
+compression = "auto"      # "auto" (recommended) | "fastest" | "off" | "max"
+read_concurrency = 4      # Parallel file readers (1..16)
+skip_dev_caches = true    # Auto-skip .cargo, .rustup, .ollama, .vscode/extensions, etc.
 
 [schedule]
 enabled = false

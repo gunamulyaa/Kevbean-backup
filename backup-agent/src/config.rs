@@ -208,9 +208,15 @@ pub struct BackupConfig {
     /// automatically retry backup without `--use-fs-snapshot`.
     #[serde(default = "default_true")]
     pub vss_fallback: bool,
-    /// Restic compression mode: "max" | "auto" | "off" (defaults to "max" to save space on external drives).
+    /// Restic compression mode: "auto" (recommended, fast) | "off" (fastest) | "max" (smallest, slow).
     #[serde(default = "default_compression")]
     pub compression: String,
+    /// Number of files Restic reads in parallel (`--read-concurrency`, default 4 for faster small-file throughput).
+    #[serde(default = "default_read_concurrency")]
+    pub read_concurrency: u32,
+    /// Automatically exclude heavy regeneratable dev/toolchain caches (.cargo, .rustup, .ollama, .vscode extensions, etc.).
+    #[serde(default = "default_true")]
+    pub skip_dev_caches: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -283,7 +289,11 @@ fn default_true() -> bool {
 }
 
 fn default_compression() -> String {
-    "max".to_string()
+    "auto".to_string()
+}
+
+fn default_read_concurrency() -> u32 {
+    4
 }
 
 fn default_time() -> String {
@@ -333,10 +343,15 @@ impl Config {
     pub fn normalized_compression(&self) -> &'static str {
         match self.backup.compression.trim().to_lowercase().as_str() {
             "auto" => "auto",
+            "fastest" => "fastest",
             "off" => "off",
             "max" => "max",
-            _ => "max",
+            _ => "auto",
         }
+    }
+
+    pub fn normalized_read_concurrency(&self) -> u32 {
+        self.backup.read_concurrency.clamp(1, 16)
     }
 }
 
