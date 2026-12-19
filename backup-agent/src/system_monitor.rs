@@ -1,5 +1,6 @@
 use crate::config::{MonitorConfig, MonitorThresholds};
 use crate::db::{Database, DeviceMetricPoint, NewMonitorAlert};
+use crate::notifications::NotificationHub;
 use anyhow::Result;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -206,10 +207,15 @@ pub struct DeviceMonitorRuntime {
     live_ring: Arc<RwLock<VecDeque<DeviceMetricPoint>>>,
     alert_cooldowns: Arc<Mutex<HashMap<String, i64>>>,
     battery_extra: Arc<RwLock<BatteryExtraInfo>>,
+    notifications: Option<Arc<NotificationHub>>,
 }
 
 impl DeviceMonitorRuntime {
-    pub fn new(config: MonitorConfig, db: Database) -> Arc<Self> {
+    pub fn new(
+        config: MonitorConfig,
+        db: Database,
+        notifications: Option<Arc<NotificationHub>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             db,
             config: Arc::new(RwLock::new(config)),
@@ -217,6 +223,7 @@ impl DeviceMonitorRuntime {
             live_ring: Arc::new(RwLock::new(VecDeque::with_capacity(LIVE_RING_CAPACITY))),
             alert_cooldowns: Arc::new(Mutex::new(HashMap::new())),
             battery_extra: Arc::new(RwLock::new(BatteryExtraInfo::default())),
+            notifications,
         })
     }
 
@@ -483,6 +490,18 @@ impl DeviceMonitorRuntime {
         }
 
         if !to_insert.is_empty() {
+            if let Some(hub) = &self.notifications {
+                for item in &to_insert {
+                    if item.severity == "CRITICAL" {
+                        hub.notify(
+                            "CRITICAL",
+                            "MONITOR",
+                            &format!("Hardware Critical: {}", item.metric),
+                            &item.message,
+                        );
+                    }
+                }
+            }
             let db = self.db.clone();
             let _ = tokio::task::spawn_blocking(move || {
                 for item in to_insert {

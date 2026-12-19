@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kevbean - Backup Agent</title>
+  <title>Kevbean Backup — Endpoint Protection &amp; Monitoring</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -13,6 +13,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           colors: {
@@ -31,198 +32,319 @@
     };
   </script>
   <style>
-    body { background-color: #F4FAF5; color: #1B4332; }
+    body { background-color: #F4FAF5; color: #1B4332; transition: background-color 180ms ease, color 180ms ease; }
     details > summary { list-style: none; }
     details > summary::-webkit-details-marker { display: none; }
+
+    /* Seamless Dark Mode Palette (Modern Slate-Forest) */
+    html.dark body { background-color: #0B1410; color: #E6F4EA; }
+    html.dark .bg-white { background-color: #13221B !important; }
+    html.dark .bg-canvas { background-color: #0E1A15 !important; }
+    html.dark .bg-canvas\/70 { background-color: rgba(14, 26, 21, 0.75) !important; }
+    html.dark .bg-sage { background-color: #1E3A2C !important; }
+    html.dark .bg-sage\/35, html.dark .bg-sage\/40, html.dark .bg-sage\/50, html.dark .bg-sage\/60, html.dark .bg-sage\/70, html.dark .bg-sage\/80 {
+      background-color: rgba(30, 58, 44, 0.72) !important;
+    }
+    html.dark .border-sage, html.dark .border-sage\/70, html.dark .border-sage\/50, html.dark .divide-sage\/50 > :not([hidden]) ~ :not([hidden]), html.dark .divide-sage\/70 > :not([hidden]) ~ :not([hidden]) {
+      border-color: #244535 !important;
+    }
+    html.dark .border-mint\/70 { border-color: #2D5A44 !important; }
+    html.dark .text-forest { color: #E6F4EA !important; }
+    html.dark .text-forest\/80, html.dark .text-forest\/75, html.dark .text-forest\/70 { color: #B7D8C4 !important; }
+    html.dark .text-forest\/65, html.dark .text-forest\/60, html.dark .text-forest\/55, html.dark .text-forest\/50, html.dark .text-forest\/45 { color: #84AC96 !important; }
+    html.dark .text-olive { color: #74C69D !important; }
+    html.dark .bg-white\/80 { background-color: rgba(19, 34, 27, 0.85) !important; }
+    html.dark .hover\:bg-canvas:hover, html.dark .hover\:bg-canvas\/70:hover { background-color: #182C23 !important; }
+    html.dark .hover\:bg-sage\/50:hover, html.dark .hover\:bg-sage\/60:hover, html.dark .hover\:bg-sage:hover { background-color: #224233 !important; }
+    html.dark .bg-amber-50, html.dark .bg-amber-50\/50 { background-color: rgba(120, 53, 15, 0.25) !important; }
+    html.dark .bg-amber-100, html.dark .bg-amber-100\/80 { background-color: rgba(146, 64, 14, 0.38) !important; }
+    html.dark .border-amber-300 { border-color: rgba(217, 119, 6, 0.55) !important; }
+    html.dark .text-amber-950, html.dark .text-amber-900, html.dark .text-amber-800, html.dark .text-amber-700 { color: #FCD34D !important; }
+    html.dark .bg-red-50, html.dark .bg-red-50\/50 { background-color: rgba(127, 29, 29, 0.28) !important; }
+    html.dark .bg-red-100, html.dark .bg-red-100\/90 { background-color: rgba(153, 27, 27, 0.42) !important; }
+    html.dark .border-red-200, html.dark .border-red-300 { border-color: rgba(220, 38, 38, 0.55) !important; }
+    html.dark .text-red-900, html.dark .text-red-800, html.dark .text-red-700 { color: #FCA5A5 !important; }
+    html.dark input, html.dark select, html.dark textarea { background-color: #0E1A15 !important; color: #E6F4EA !important; border-color: #2A503E !important; }
+    html.dark #app-sidebar { background-color: #0D1914 !important; border-color: #1F3B2E !important; }
+    html.dark #app-topbar { background-color: rgba(13, 25, 20, 0.92) !important; border-color: #1F3B2E !important; }
   </style>
+  <script>
+    // Apply saved theme immediately to avoid flash
+    (function () {
+      try {
+        if (localStorage.getItem('kevbean_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch {}
+    })();
+  </script>
 </head>
 <body class="min-h-screen antialiased selection:bg-mint/40 selection:text-forest">
 
-  <!-- Top Brand Bar -->
-  <header class="bg-forest text-white sticky top-0 z-30 shadow-sm">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-base font-bold tracking-tight leading-tight">Kevbean Backup</h1>
-            <span id="app-version-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-white/15 text-sage">v—</span>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobile-sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="hidden fixed inset-0 z-40 bg-black/45 backdrop-blur-xs lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+    <!-- Professional Fixed Left Sidebar -->
+    <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 shrink-0 bg-white border-r border-sage flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shadow-lg lg:shadow-none">
+      <div class="p-4 space-y-5 overflow-y-auto">
+        <!-- Brand -->
+        <div class="flex items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="/favicon.png?v=kb2" alt="KB" class="h-9 w-9 rounded-xl shadow-xs border border-sage shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-bold tracking-tight text-forest truncate">Kevbean Backup</span>
+                <span id="app-version-pill" class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-sage text-forest shrink-0">v—</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] text-forest/65 mt-0.5">
+                <span id="connection-dot" class="h-2 w-2 rounded-full bg-olive"></span>
+                <span id="connection-text">Connected</span>
+              </div>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 text-[11px] text-sage/80">
-            <span id="connection-dot" class="h-1.5 w-1.5 rounded-full bg-mint"></span>
-            <span id="connection-text">Connected</span>
+          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-forest/60 hover:bg-sage/50">✕</button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav class="space-y-1">
+          <div class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-forest/45">Protection</div>
+
+          <button id="nav-tab-backup" onclick="switchMainTab('backup')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm">
+            <span class="flex items-center gap-2.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+              </svg>
+              <span>Backup</span>
+            </span>
+            <span id="nav-backup-status-dot" class="h-2 w-2 rounded-full bg-white/70"></span>
+          </button>
+
+          <button id="nav-tab-restore" onclick="switchMainTab('restore')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50">
+            <span class="flex items-center gap-2.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+              </svg>
+              <span>Restore</span>
+            </span>
+          </button>
+
+          <div class="px-2.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-forest/45">Monitoring &amp; AI</div>
+
+          <button id="nav-tab-monitor" onclick="switchMainTab('monitor')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50">
+            <span class="flex items-center gap-2.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4" />
+              </svg>
+              <span>Device Monitor</span>
+            </span>
+            <span id="nav-monitor-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">0</span>
+          </button>
+
+          <button id="nav-tab-security" onclick="switchMainTab('security')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50">
+            <span class="flex items-center gap-2.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span>Security &amp; EDR</span>
+            </span>
+            <span id="nav-edr-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">0</span>
+          </button>
+
+          <div class="px-2.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-forest/45">System</div>
+
+          <button id="nav-tab-schedule" onclick="switchMainTab('schedule')" class="w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50">
+            <span class="flex items-center gap-2.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <span>Settings</span>
+            </span>
+            <span id="header-update-dot" class="hidden h-2.5 w-2.5 rounded-full bg-olive ring-2 ring-sage" title="App update available"></span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Runtime Info & Theme Switch -->
+      <div class="p-3.5 border-t border-sage space-y-2.5">
+        <div class="flex items-center justify-between text-[11px] px-1">
+          <span class="text-forest/60">Runtime</span>
+          <span id="strip-runtime" class="px-2 py-0.5 rounded-md bg-canvas border border-sage font-medium text-forest/80">Interactive</span>
+        </div>
+        <button onclick="toggleDarkMode()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/50 border border-sage text-forest transition">
+          <span class="flex items-center gap-2">
+            <svg id="theme-icon-sun" class="hidden h-4 w-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="theme-icon-moon" class="h-4 w-4 text-olive" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span id="theme-toggle-label">Dark Mode</span>
+          </span>
+          <span class="text-[10px] font-mono text-forest/55">Theme</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- Clean Minimal Top Header (NO Run Backup or Update buttons here!) -->
+      <header id="app-topbar" class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-sage px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl border border-sage bg-canvas text-forest hover:bg-sage/60" aria-label="Open menu">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="topbar-title" class="text-base font-bold text-forest leading-tight truncate">Backup Overview</h1>
+            <p id="topbar-subtitle" class="text-[11px] text-forest/60 truncate">Manage encrypted Restic backups, retention, and live job status</p>
           </div>
         </div>
-      </div>
 
-      <div class="flex items-center gap-2">
-        <button
-          id="header-update-btn"
-          onclick="openUpdateSection()"
-          class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white/10 hover:bg-white/20 text-sage border border-white/15 transition"
-          title="Check or apply app update without reinstalling"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          <span id="header-update-label">Update</span>
-          <span id="header-update-dot" class="hidden absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-forest"></span>
-        </button>
-
-        <button
-          id="cancel-backup-btn"
-          onclick="cancelBackup()"
-          class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-          <span id="cancel-backup-btn-label">Cancel Backup</span>
-        </button>
-
-        <button
-          id="backup-btn"
-          onclick="triggerBackup()"
-          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-olive hover:bg-mint hover:text-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span id="backup-btn-label">Backup Now</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-
-    <!-- Clean 4-Tab Navigation -->
-    <nav class="inline-flex flex-wrap items-center gap-1 bg-white border border-sage p-1 rounded-2xl shadow-sm">
-      <button
-        id="nav-tab-backup"
-        onclick="switchMainTab('backup')"
-        class="px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm"
-      >
-        Backup
-      </button>
-      <button
-        id="nav-tab-restore"
-        onclick="switchMainTab('restore')"
-        class="px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
-      >
-        Restore
-      </button>
-      <button
-        id="nav-tab-schedule"
-        onclick="switchMainTab('schedule')"
-        class="px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
-      >
-        Schedule &amp; App
-      </button>
-      <button
-        id="nav-tab-security"
-        onclick="switchMainTab('security')"
-        class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
-      >
-        <span>Security &amp; EDR</span>
-        <span id="nav-edr-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">0</span>
-      </button>
-      <button
-        id="nav-tab-monitor"
-        onclick="switchMainTab('monitor')"
-        class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
-      >
-        <span>Device Monitor</span>
-        <span id="nav-monitor-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">0</span>
-      </button>
-    </nav>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="hidden rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-3 shadow-sm">
-      <span id="toast-message" class="font-medium"></span>
-      <button onclick="hideToast()" class="text-xs font-semibold opacity-75 hover:opacity-100 underline">Dismiss</button>
-    </div>
-
-    <!-- Compact Status & Live Progress Card -->
-    <section class="rounded-2xl bg-white border border-sage p-4 sm:p-5 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span id="agent-status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sage text-forest">
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="agent-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sage text-forest">
             <span id="agent-status-dot" class="h-2 w-2 rounded-full bg-olive"></span>
             <span id="agent-status-text">Ready</span>
           </span>
           <span id="agent-op-badge" class="hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-forest text-sage"></span>
-          <span class="text-xs text-forest/70">
-            Schedule: <strong id="strip-schedule" class="text-forest font-semibold">Manual</strong>
-          </span>
-          <span id="strip-next-wrap" class="hidden text-xs text-forest/70">
-            · Next: <strong id="strip-next-run" class="text-olive font-mono">—</strong>
-          </span>
+          <span id="strip-vss" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-canvas border border-sage text-forest/80">VSS On</span>
+        </div>
+      </header>
+
+      <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+        <!-- Toast Notification Banner -->
+        <div id="toast" class="hidden rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-3 shadow-sm">
+          <span id="toast-message" class="font-medium"></span>
+          <button onclick="hideToast()" class="text-xs font-semibold opacity-75 hover:opacity-100 underline">Dismiss</button>
         </div>
 
-        <div class="flex items-center gap-2 text-xs">
-          <span id="strip-vss" class="px-2.5 py-1 rounded-full bg-sage/70 text-forest font-medium">VSS On</span>
-          <span id="strip-runtime" class="px-2.5 py-1 rounded-full bg-canvas border border-sage text-forest/80 font-medium">Interactive</span>
-        </div>
-      </div>
-
-      <!-- Expands automatically ONLY while Backup or Restore is running -->
-      <div id="live-progress-panel" class="hidden space-y-3 pt-3 border-t border-sage">
-        <div class="flex items-center justify-between gap-2 text-xs font-medium text-forest">
-          <span id="progress-label">Working...</span>
-          <div class="flex items-center gap-3">
-            <span id="progress-percent" class="font-mono font-bold text-olive">0.0%</span>
-            <button
-              id="live-cancel-backup-btn"
-              onclick="cancelBackup()"
-              class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-100 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Cancel Backup
-            </button>
+        <!-- Global Live Progress & Active Error Panel (shown ONLY when active or failed) -->
+        <section id="global-live-card" class="hidden rounded-2xl bg-white border border-sage p-4 sm:p-5 shadow-sm space-y-3">
+          <div id="live-progress-panel" class="hidden space-y-3">
+            <div class="flex items-center justify-between gap-2 text-xs font-semibold text-forest">
+              <span class="flex items-center gap-2">
+                <svg class="h-4 w-4 text-olive animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <span id="progress-label">Running operation...</span>
+              </span>
+              <div class="flex items-center gap-3">
+                <span id="progress-percent" class="font-mono font-bold text-olive">0.0%</span>
+                <button id="live-cancel-backup-btn" onclick="cancelBackup()" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-100 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 transition disabled:opacity-50">Cancel Backup</button>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-sage/60 rounded-full overflow-hidden">
+              <div id="progress-bar" class="h-full bg-gradient-to-r from-olive to-mint rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-forest/75 font-mono">
+              <span>Files: <strong id="metric-files" class="text-forest">0 / 0</strong></span>
+              <span>Data: <strong id="metric-bytes" class="text-forest">0 B / 0 B</strong></span>
+              <span>Elapsed: <strong id="metric-elapsed" class="text-forest">0s</strong></span>
+              <span>ETA: <strong id="metric-eta" class="text-forest">—</strong></span>
+            </div>
+            <div id="current-file-box" class="hidden rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono text-forest/80 truncate">
+              <span id="current-file-prefix" class="text-olive font-semibold mr-1.5">File:</span>
+              <span id="current-file-path"></span>
+            </div>
           </div>
-        </div>
-        <div class="w-full h-2.5 bg-sage/60 rounded-full overflow-hidden">
-          <div id="progress-bar" class="h-full bg-gradient-to-r from-olive to-mint rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-forest/75 font-mono">
-          <span>Files: <strong id="metric-files" class="text-forest">0 / 0</strong></span>
-          <span>Data: <strong id="metric-bytes" class="text-forest">0 B / 0 B</strong></span>
-          <span>Elapsed: <strong id="metric-elapsed" class="text-forest">0s</strong></span>
-          <span>ETA: <strong id="metric-eta" class="text-forest">—</strong></span>
-        </div>
-        <div id="current-file-box" class="hidden rounded-xl bg-canvas border border-sage px-3 py-2 text-xs font-mono text-forest/80 truncate">
-          <span id="current-file-prefix" class="text-olive font-semibold mr-1.5">File:</span>
-          <span id="current-file-path"></span>
-        </div>
-      </div>
 
-      <!-- Error Alert (shown only on failure) -->
-      <div id="last-error-box" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 space-y-1">
-        <div class="text-xs font-semibold text-red-700">Last Operation Error</div>
-        <pre id="last-error-text" class="text-xs font-mono text-red-900 whitespace-pre-wrap break-words max-h-36 overflow-y-auto"></pre>
-      </div>
-    </section>
+          <div id="last-error-box" class="hidden rounded-xl bg-red-50 border border-red-200 p-3.5 space-y-1">
+            <div class="text-xs font-semibold text-red-700 flex items-center gap-1.5">
+              <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>
+              <span>Last Operation Diagnostic</span>
+            </div>
+            <pre id="last-error-text" class="text-xs font-mono text-red-900 whitespace-pre-wrap break-words max-h-36 overflow-y-auto"></pre>
+          </div>
+        </section>
 
     <!-- ====================================================================== -->
     <!-- TAB 1: BACKUP                                                          -->
     <!-- ====================================================================== -->
     <div id="view-backup" class="space-y-5">
-      <!-- 3 Clean KPI Cards -->
-      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
-          <div class="text-xs font-medium text-forest/65">Total Backups</div>
-          <div class="mt-1.5 flex items-baseline gap-2">
-            <span id="kpi-total" class="text-2xl font-bold text-forest font-mono">0</span>
-            <span id="kpi-ratio" class="text-xs font-medium text-olive">0 ok · 0 failed</span>
+
+      <!-- Backup Status Indicator Hero + Primary Run Backup Action (NOT in header!) -->
+      <section id="backup-hero-card" class="rounded-2xl bg-white border border-sage p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-4">
+          <div id="backup-hero-icon-wrap" class="h-12 w-12 rounded-2xl bg-sage text-forest flex items-center justify-center shrink-0">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="backup-hero-title" class="text-base font-bold text-forest">Ready to Back Up</h2>
+              <span id="backup-hero-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage text-forest">Standby</span>
+            </div>
+            <p id="backup-hero-desc" class="text-xs text-forest/70">Run an encrypted backup or configure an automatic schedule in Settings.</p>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-forest/65 pt-0.5">
+              <span>Schedule: <strong id="strip-schedule" class="text-forest font-semibold">Manual</strong></span>
+              <span id="strip-next-wrap" class="hidden">· Next run: <strong id="strip-next-run" class="text-olive font-mono">—</strong></span>
+              <span>· Retention: <strong id="hero-retention-summary" class="text-forest font-semibold">7 days</strong></span>
+            </div>
           </div>
         </div>
-        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
-          <div class="text-xs font-medium text-forest/65">Total Data Saved</div>
-          <div id="kpi-data" class="mt-1.5 text-2xl font-bold text-olive font-mono">0 B</div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            id="cancel-backup-btn"
+            onclick="cancelBackup()"
+            class="hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition disabled:opacity-50"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            <span id="cancel-backup-btn-label">Cancel Backup</span>
+          </button>
+
+          <button
+            id="backup-btn"
+            onclick="triggerBackup()"
+            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-olive hover:bg-forest text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span id="backup-btn-label">Run Backup Now</span>
+          </button>
         </div>
-        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm">
-          <div class="text-xs font-medium text-forest/65">Last Backup</div>
-          <div id="kpi-last-run" class="mt-2 text-sm font-semibold text-forest">Never</div>
+      </section>
+
+      <!-- 3 Clean Icon KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-medium text-forest/65">Backup Outcomes</div>
+            <div class="mt-1.5 flex items-baseline gap-2">
+              <span id="kpi-total" class="text-2xl font-bold text-forest font-mono">0</span>
+              <span id="kpi-ratio" class="text-xs font-medium text-olive">0 ok · 0 warn · 0 failed</span>
+            </div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-sage/70 text-olive flex items-center justify-center shrink-0">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-medium text-forest/65">Total Data Saved</div>
+            <div id="kpi-data" class="mt-1.5 text-2xl font-bold text-olive font-mono">0 B</div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-sage/70 text-olive flex items-center justify-center shrink-0">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-sage p-5 shadow-sm flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-medium text-forest/65">Last Backup</div>
+            <div id="kpi-last-run" class="mt-2 text-sm font-semibold text-forest">Never</div>
+          </div>
+          <div class="h-10 w-10 rounded-xl bg-sage/70 text-olive flex items-center justify-center shrink-0">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          </div>
         </div>
       </section>
 
@@ -317,19 +439,19 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div class="rounded-xl bg-canvas border border-sage p-3">
-            <div class="text-[11px] text-forest/60">Estimasi Durasi Berikutnya</div>
+            <div class="text-[11px] text-forest/60">Next Backup ETA</div>
             <div id="ml-bk-est-dur" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
           </div>
           <div class="rounded-xl bg-canvas border border-sage p-3">
-            <div class="text-[11px] text-forest/60">Pertumbuhan Repo / Bulan</div>
+            <div class="text-[11px] text-forest/60">Estimated Monthly Growth</div>
             <div id="ml-bk-est-growth" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
           </div>
           <div class="rounded-xl bg-canvas border border-sage p-3">
-            <div class="text-[11px] text-forest/60">Estimasi Kapasitas Drive</div>
+            <div class="text-[11px] text-forest/60">Drive Capacity Runway</div>
             <div id="ml-bk-est-runway" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
           </div>
         </div>
-        <p id="ml-bk-summary" class="text-xs text-forest/75">Menganalisis histori backup &amp; kondisi perangkat...</p>
+        <p id="ml-bk-summary" class="text-xs text-forest/75">Analyzing backup history &amp; device telemetry...</p>
       </section>
 
       <!-- Backup History Table -->
@@ -727,9 +849,104 @@
     </div>
 
     <!-- ====================================================================== -->
-    <!-- TAB 3: SCHEDULE & APP                                                  -->
+    <!-- TAB 3: SETTINGS (RETENTION, NOTIFICATIONS, SCHEDULE, UPDATES, SERVICE) -->
     <!-- ====================================================================== -->
     <div id="view-schedule" class="hidden space-y-5">
+
+      <!-- Snapshot Retention Policy Card (Default: 7 Days) -->
+      <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="h-10 w-10 rounded-xl bg-sage/70 text-olive flex items-center justify-center shrink-0">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-forest">Snapshot Retention Policy</h2>
+              <p class="text-xs text-forest/65 mt-0.5">Automatically clean up older Restic snapshots so your backup drive never fills up. Default keeps the last <strong>7 days</strong>.</p>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-forest cursor-pointer">
+            <input id="ret-enabled" type="checkbox" checked class="accent-olive h-4 w-4" />
+            <span>Enable Retention</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1.5">
+            <label for="ret-keep-daily" class="block font-semibold text-forest">Keep Daily Snapshots</label>
+            <input id="ret-keep-daily" type="number" min="1" max="365" value="7" class="w-full rounded-xl bg-white border border-mint/70 px-3 py-2 text-sm font-mono text-forest" />
+            <div class="text-[11px] text-forest/60">Recommended default: 7 days</div>
+          </div>
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1.5">
+            <label for="ret-keep-weekly" class="block font-semibold text-forest">Keep Weekly (Optional)</label>
+            <input id="ret-keep-weekly" type="number" min="0" max="104" value="0" class="w-full rounded-xl bg-white border border-mint/70 px-3 py-2 text-sm font-mono text-forest" />
+            <div class="text-[11px] text-forest/60">0 = disabled</div>
+          </div>
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1.5">
+            <label for="ret-keep-monthly" class="block font-semibold text-forest">Keep Monthly (Optional)</label>
+            <input id="ret-keep-monthly" type="number" min="0" max="60" value="0" class="w-full rounded-xl bg-white border border-mint/70 px-3 py-2 text-sm font-mono text-forest" />
+            <div class="text-[11px] text-forest/60">0 = disabled</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sage/70">
+          <label class="inline-flex items-center gap-2 text-xs text-forest cursor-pointer">
+            <input id="ret-auto-prune" type="checkbox" checked class="accent-olive" />
+            <span>Automatically prune old snapshots after each successful backup</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button id="btn-run-prune" onclick="runRetentionPruneNow()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">Run Prune Now</button>
+            <button onclick="saveRetentionConfig()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white shadow-sm transition">Save Retention</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Windows Native Toast Notifications Card -->
+      <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="h-10 w-10 rounded-xl bg-sage/70 text-olive flex items-center justify-center shrink-0">
+              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-forest">Windows Native Toast Notifications</h2>
+              <p class="text-xs text-forest/65 mt-0.5">Receive instant desktop alerts via <strong>Kevbean System Tray</strong> (<code class="font-mono">kevbean-tray.exe</code>) even when the browser is closed.</p>
+            </div>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-forest cursor-pointer">
+            <input id="notif-toast-enabled" type="checkbox" checked class="accent-olive h-4 w-4" />
+            <span>Enable Desktop Toasts</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+          <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-sage px-3.5 py-2.5 cursor-pointer text-forest">
+            <input id="notif-bk-ok" type="checkbox" checked class="accent-olive" />
+            <span>Backup Succeeded</span>
+          </label>
+          <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-sage px-3.5 py-2.5 cursor-pointer text-forest">
+            <input id="notif-bk-warn" type="checkbox" checked class="accent-olive" />
+            <span>Backup Warning (Partial)</span>
+          </label>
+          <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-sage px-3.5 py-2.5 cursor-pointer text-forest">
+            <input id="notif-bk-fail" type="checkbox" checked class="accent-olive" />
+            <span>Backup Failed</span>
+          </label>
+          <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-sage px-3.5 py-2.5 cursor-pointer text-forest">
+            <input id="notif-hw-crit" type="checkbox" checked class="accent-olive" />
+            <span>Hardware Critical Alerts</span>
+          </label>
+          <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-sage px-3.5 py-2.5 cursor-pointer text-forest">
+            <input id="notif-sec" type="checkbox" checked class="accent-olive" />
+            <span>Security &amp; AI Alerts</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-sage/70">
+          <button onclick="sendTestToastNotification()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">Send Test Toast</button>
+          <button onclick="saveNotificationsConfig()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white shadow-sm transition">Save Notifications</button>
+        </div>
+      </section>
 
       <!-- 1-Click Self-Update Card -->
       <section id="app-update-card" class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
@@ -1323,7 +1540,7 @@
           <div>
             <h2 class="text-sm font-bold text-forest">Monitored Devices</h2>
             <p class="text-xs text-forest/65 mt-0.5">
-              Pantau perangkat lokal &amp; perangkat lain (LAN/remote agent) dalam satu dashboard. Klik kartu device untuk melihat detail &amp; grafik 24 jam.
+              Monitor this device alongside remote LAN/VPN agents from one dashboard. Click any device card to inspect its 24-hour charts and alerts.
             </p>
           </div>
           <div class="flex items-center gap-2">
@@ -1468,9 +1685,9 @@
 
           <div class="flex flex-wrap items-center gap-1.5 bg-canvas border border-sage p-1 rounded-xl">
             <button id="mon-range-live" onclick="setMonitorRange('live')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">Live (5m)</button>
-            <button id="mon-range-1h" onclick="setMonitorRange('1h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">1 Jam</button>
-            <button id="mon-range-6h" onclick="setMonitorRange('6h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">6 Jam</button>
-            <button id="mon-range-24h" onclick="setMonitorRange('24h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-olive text-white shadow-sm transition">24 Jam</button>
+            <button id="mon-range-1h" onclick="setMonitorRange('1h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">1 Hour</button>
+            <button id="mon-range-6h" onclick="setMonitorRange('6h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">6 Hours</button>
+            <button id="mon-range-24h" onclick="setMonitorRange('24h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-olive text-white shadow-sm transition">24 Hours</button>
           </div>
         </div>
 
@@ -1531,7 +1748,7 @@
           <!-- Battery & Temperature -->
           <div id="mon-kpi-batt-card" class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2 col-span-2 lg:col-span-1">
             <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
-              <span>Baterai &amp; Suhu</span>
+              <span>Battery &amp; Temp</span>
               <span id="mon-kpi-temp-pill" class="font-mono text-[10px]">—</span>
             </div>
             <div id="mon-kpi-batt-val" class="text-2xl font-bold font-mono text-forest">—</div>
@@ -1604,12 +1821,12 @@
         <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold text-forest">Baterai (%) &amp; Suhu (°C)</h3>
-              <p id="mon-chart-batt-meta" class="text-[11px] text-forest/60">Tren daya baterai laptop &amp; suhu maksimal</p>
+              <h3 class="text-sm font-bold text-forest">Battery (%) &amp; Temperature (°C)</h3>
+              <p id="mon-chart-batt-meta" class="text-[11px] text-forest/60">Laptop battery charge &amp; peak temperature trend</p>
             </div>
             <div class="flex items-center gap-3 text-[11px] font-semibold">
-              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#15803D]"></span>Baterai (%)</span>
-              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#DC2626]"></span>Suhu (°C)</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#15803D]"></span>Battery (%)</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#DC2626]"></span>Temp (°C)</span>
             </div>
           </div>
           <div class="relative h-52 w-full">
@@ -1740,15 +1957,15 @@
       <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="text-sm font-bold text-forest">Peringatan Batas Wajar &amp; Riwayat Alert (24 Jam)</h3>
-            <p class="text-[11px] text-forest/65">Atur ambang batas Warning / Critical untuk CPU, RAM, ROM, Suhu, dan Baterai laptop</p>
+            <h3 class="text-sm font-bold text-forest">Threshold Alerts &amp; 24-Hour History</h3>
+            <p class="text-[11px] text-forest/65">Configure warning &amp; critical thresholds for CPU, RAM, Storage, Temperature, and Low Battery</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="toggleThresholdSettings()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">
-              ⚙ Atur Batas Wajar
+              ⚙ Configure Thresholds
             </button>
             <button onclick="clearMonitorAlertHistory()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 transition">
-              Bersihkan Riwayat
+              Clear History
             </button>
           </div>
         </div>
@@ -1841,7 +2058,9 @@
         </div>
       </section>
     </div>
-  </main>
+      </main>
+    </div>
+  </div>
 
   <!-- Clean Detail Modal -->
   <div id="error-modal" class="hidden fixed inset-0 z-50 bg-forest/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeErrorModal()">
@@ -1940,8 +2159,55 @@
       text.textContent = online ? 'Connected' : 'Disconnected';
     }
 
+    const TAB_META = {
+      backup: {
+        title: 'Backup Overview',
+        subtitle: 'Run encrypted Restic backups, monitor outcomes, and view AI forecasts',
+      },
+      restore: {
+        title: 'Restore Center',
+        subtitle: 'Browse snapshots and recover individual files, volumes, or bare-metal systems',
+      },
+      monitor: {
+        title: 'Device Monitor',
+        subtitle: 'Live & 24-hour hardware charts, laptop battery health, multi-device fleet, and AI anomalies',
+      },
+      security: {
+        title: 'Security & EDR',
+        subtitle: 'Real-time YARA-X antivirus, ONNX AI zero-day shield, quarantine vault, and port/CVE audits',
+      },
+      schedule: {
+        title: 'Settings',
+        subtitle: 'Configure snapshot retention (default 7 days), notifications, schedules, updates, and services',
+      },
+    };
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById('app-sidebar');
+      const bd = document.getElementById('mobile-sidebar-backdrop');
+      if (!sb || !bd) return;
+      sb.classList.toggle('-translate-x-full', !open);
+      bd.classList.toggle('hidden', !open);
+    }
+
+    function syncThemeControls() {
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('theme-icon-sun')?.classList.toggle('hidden', !isDark);
+      document.getElementById('theme-icon-moon')?.classList.toggle('hidden', isDark);
+      const lbl = document.getElementById('theme-toggle-label');
+      if (lbl) lbl.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('kevbean_theme', isDark ? 'dark' : 'light'); } catch {}
+      syncThemeControls();
+      if (activeMainTab === 'monitor') renderAllMonitorCharts();
+    }
+
     function switchMainTab(tab) {
       activeMainTab = tab;
+      toggleMobileSidebar(false);
       const views = {
         backup: document.getElementById('view-backup'),
         restore: document.getElementById('view-restore'),
@@ -1956,13 +2222,19 @@
         security: document.getElementById('nav-tab-security'),
         monitor: document.getElementById('nav-tab-monitor'),
       };
-      const activeCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
-      const inactiveCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
+      const activeCls = 'w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
+      const inactiveCls = 'w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
 
       Object.keys(views).forEach(k => {
-        views[k].classList.toggle('hidden', k !== tab);
-        btns[k].className = k === tab ? activeCls : inactiveCls;
+        views[k]?.classList.toggle('hidden', k !== tab);
+        if (btns[k]) btns[k].className = k === tab ? activeCls : inactiveCls;
       });
+
+      const meta = TAB_META[tab] || TAB_META.backup;
+      const tEl = document.getElementById('topbar-title');
+      const sEl = document.getElementById('topbar-subtitle');
+      if (tEl) tEl.textContent = meta.title;
+      if (sEl) sEl.textContent = meta.subtitle;
 
       if (tab === 'restore' && !restoreTabInitialized) {
         restoreTabInitialized = true;
@@ -1974,6 +2246,8 @@
       if (tab === 'schedule' && !scheduleTabInitialized) {
         scheduleTabInitialized = true;
         loadScheduleConfig();
+        loadRetentionConfig();
+        loadNotificationsConfig();
         loadServiceStatus();
         loadDownloadInfo();
         checkAppUpdate(false);
@@ -2091,7 +2365,7 @@
         dot.className = 'h-2 w-2 rounded-full bg-olive';
         text.textContent = 'Ready';
         btn.disabled = false;
-        btnLabel.textContent = 'Backup Now';
+        btnLabel.textContent = 'Run Backup Now';
         cancelBtn.classList.add('hidden');
         cancelBtn.disabled = false;
         cancelBtnLabel.textContent = 'Cancel Backup';
@@ -2133,12 +2407,15 @@
       }
 
       const errBox = document.getElementById('last-error-box');
-      if (!isRunning && data.last_error) {
+      const hasErr = !isRunning && Boolean(data.last_error);
+      if (hasErr) {
         document.getElementById('last-error-text').textContent = data.last_error;
         errBox.classList.remove('hidden');
       } else {
         errBox.classList.add('hidden');
       }
+      document.getElementById('global-live-card')?.classList.toggle('hidden', !isRunning && !hasErr);
+      updateBackupHeroStatus(historyCache, isBackupRunning);
 
       if (previousAgentStatus === 'RUNNING' && data.status === 'IDLE') {
         fetchHistory();
@@ -2154,23 +2431,88 @@
       previousAgentStatus = data.status;
     }
 
+    function updateBackupHeroStatus(jobs, isRunning = false) {
+      const iconWrap = document.getElementById('backup-hero-icon-wrap');
+      const titleEl = document.getElementById('backup-hero-title');
+      const pillEl = document.getElementById('backup-hero-pill');
+      const descEl = document.getElementById('backup-hero-desc');
+      const navDot = document.getElementById('nav-backup-status-dot');
+      if (!iconWrap || !titleEl || !pillEl || !descEl) return;
+
+      if (isRunning) {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>`;
+        titleEl.textContent = 'Backup In Progress';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-600 text-white';
+        pillEl.textContent = 'Running';
+        descEl.textContent = 'Encrypting and transferring changed blocks to your Restic repository.';
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-sky-400 animate-ping';
+        return;
+      }
+
+      const last = Array.isArray(jobs) && jobs.length > 0 ? jobs[0] : null;
+      if (!last) {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-sage text-forest flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>`;
+        titleEl.textContent = 'No Backups Completed Yet';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage text-forest';
+        pillEl.textContent = 'Ready';
+        descEl.textContent = 'Click "Run Backup Now" to create your first encrypted snapshot.';
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-mint';
+        return;
+      }
+
+      if (last.status === 'SUCCESS') {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-sage text-olive flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`;
+        titleEl.textContent = 'Last Backup Succeeded';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-olive text-white';
+        pillEl.textContent = '✓ Success';
+        descEl.textContent = `Completed ${formatDateTime(last.start_time)} — ${last.files_new || 0} new, ${last.files_changed || 0} modified (+${formatBytes(last.data_added_bytes)}) in ${formatDuration(last.duration_secs)}.`;
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+      } else if (last.status === 'PARTIAL') {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>`;
+        titleEl.textContent = 'Last Backup Completed with Warnings';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white';
+        pillEl.textContent = '⚠ Warning';
+        descEl.textContent = `Snapshot saved on ${formatDateTime(last.start_time)}, but some locked/inaccessible files were skipped. Click "Skipped Files" below for details.`;
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-amber-400';
+      } else if (last.status === 'CANCELLED') {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>`;
+        titleEl.textContent = 'Last Backup Was Cancelled';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-500 text-white';
+        pillEl.textContent = '⊘ Cancelled';
+        descEl.textContent = `Stopped by user on ${formatDateTime(last.start_time)}. Repository lock was cleared automatically.`;
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-slate-400';
+      } else {
+        iconWrap.className = 'h-12 w-12 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center shrink-0';
+        iconWrap.innerHTML = `<svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+        titleEl.textContent = 'Last Backup Failed — Action Needed';
+        pillEl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-600 text-white';
+        pillEl.textContent = '✕ Failed';
+        descEl.textContent = `Failed on ${formatDateTime(last.start_time)}. Check destination drive connection or click "View Error" in the history table.`;
+        if (navDot) navDot.className = 'h-2 w-2 rounded-full bg-red-500';
+      }
+    }
+
     function renderHistory(jobs) {
       historyCache = jobs;
       const tbody = document.getElementById('history-tbody');
-      const okCount = jobs.filter(j => j.status === 'SUCCESS' || j.status === 'PARTIAL').length;
+      const okCount = jobs.filter(j => j.status === 'SUCCESS').length;
+      const warnCount = jobs.filter(j => j.status === 'PARTIAL').length;
       const failCount = jobs.filter(j => j.status === 'FAILED').length;
-      const cancelCount = jobs.filter(j => j.status === 'CANCELLED').length;
       const totalAdded = jobs.reduce((a, j) => a + (Number(j.data_added_bytes) || 0), 0);
 
       document.getElementById('kpi-total').textContent = jobs.length;
-      document.getElementById('kpi-ratio').textContent = cancelCount > 0
-        ? `${okCount} ok · ${failCount} failed · ${cancelCount} cancelled`
-        : `${okCount} ok · ${failCount} failed`;
+      document.getElementById('kpi-ratio').textContent = `${okCount} ok · ${warnCount} warn · ${failCount} failed`;
       document.getElementById('kpi-data').textContent = formatBytes(totalAdded);
       document.getElementById('kpi-last-run').textContent = jobs.length ? formatDateTime(jobs[0].start_time) : 'Never';
+      updateBackupHeroStatus(jobs, previousAgentStatus === 'RUNNING');
 
       if (!jobs.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-forest/55">No backups yet. Click <strong>Backup Now</strong> to start.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-10 text-center text-forest/55">No backups yet. Click <strong>Run Backup Now</strong> to start.</td></tr>';
         return;
       }
 
@@ -2179,12 +2521,12 @@
         const partial = job.status === 'PARTIAL';
         const cancelled = job.status === 'CANCELLED';
         const statusPill = ok
-          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">Success</span>'
+          ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage text-forest">✓ Success</span>'
           : (partial
-              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Partial</span>'
+              ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">⚠ Warning</span>'
               : (cancelled
-                  ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">Cancelled</span>'
-                  : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Failed</span>'));
+                  ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">⊘ Cancelled</span>'
+                  : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">✕ Failed</span>'));
         const autoPill = job.trigger_source === 'SCHEDULED'
           ? '<span class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mint/30 text-forest">Auto</span>' : '';
         const vssPill = job.used_vss
@@ -4266,11 +4608,12 @@
         yMax = peak <= 0 ? (config.minScale || 1024) : peak * 1.18;
       }
 
-      // Horizontal Gridlines & Y Labels
+      // Horizontal Gridlines & Y Labels (Dark Mode Aware)
+      const isDark = document.documentElement.classList.contains('dark');
       const gridLines = 4;
-      ctx.strokeStyle = 'rgba(216, 243, 220, 0.9)';
+      ctx.strokeStyle = isDark ? 'rgba(52, 95, 73, 0.45)' : 'rgba(216, 243, 220, 0.9)';
       ctx.lineWidth = 1;
-      ctx.fillStyle = 'rgba(27, 67, 50, 0.6)';
+      ctx.fillStyle = isDark ? 'rgba(183, 216, 196, 0.78)' : 'rgba(27, 67, 50, 0.6)';
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.textAlign = 'right';
 
@@ -4840,8 +5183,138 @@
       if (activeMainTab === 'monitor') renderAllMonitorCharts();
     });
 
+    // =========================================================================
+    // RETENTION POLICY (DEFAULT 7 DAYS) & WINDOWS NATIVE TOAST NOTIFICATIONS
+    // =========================================================================
+    async function loadRetentionConfig() {
+      try {
+        const res = await fetch('/api/retention', { cache: 'no-store' });
+        if (!res.ok) return;
+        const r = await res.json();
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+        setChk('ret-enabled', r.enabled);
+        setVal('ret-keep-daily', r.keep_daily ?? 7);
+        setVal('ret-keep-weekly', r.keep_weekly ?? 0);
+        setVal('ret-keep-monthly', r.keep_monthly ?? 0);
+        setChk('ret-auto-prune', r.auto_prune);
+        const sumEl = document.getElementById('hero-retention-summary');
+        if (sumEl) {
+          sumEl.textContent = r.enabled
+            ? `${r.keep_daily || 7} days${r.auto_prune ? ' (auto-prune)' : ''}`
+            : 'Disabled';
+        }
+      } catch {}
+    }
+
+    async function saveRetentionConfig() {
+      const num = (id, fb) => {
+        const v = parseInt(document.getElementById(id)?.value, 10);
+        return isNaN(v) ? fb : v;
+      };
+      const payload = {
+        enabled: Boolean(document.getElementById('ret-enabled')?.checked),
+        keep_daily: Math.max(1, num('ret-keep-daily', 7)),
+        keep_weekly: Math.max(0, num('ret-keep-weekly', 0)),
+        keep_monthly: Math.max(0, num('ret-keep-monthly', 0)),
+        auto_prune: Boolean(document.getElementById('ret-auto-prune')?.checked),
+      };
+      try {
+        const res = await fetch('/api/retention', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Retention policy saved.', 'success');
+          loadRetentionConfig();
+        } else {
+          showToast(data.error || 'Failed to save retention policy.', 'error');
+        }
+      } catch {
+        showToast('Network error saving retention policy.', 'error');
+      }
+    }
+
+    async function runRetentionPruneNow() {
+      const btn = document.getElementById('btn-run-prune');
+      if (btn) { btn.disabled = true; btn.textContent = 'Pruning...'; }
+      try {
+        const res = await fetch('/api/retention/prune', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.summary || 'Retention prune completed.', 'success');
+        } else {
+          showToast(data.error || 'Retention prune failed.', res.status === 409 ? 'warning' : 'error');
+        }
+      } catch {
+        showToast('Network error running retention prune.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Run Prune Now'; }
+      }
+    }
+
+    async function loadNotificationsConfig() {
+      try {
+        const res = await fetch('/api/notifications/config', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const c = data.config || {};
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+        setChk('notif-toast-enabled', c.toast_enabled);
+        setChk('notif-bk-ok', c.notify_backup_success);
+        setChk('notif-bk-warn', c.notify_backup_warning);
+        setChk('notif-bk-fail', c.notify_backup_failed);
+        setChk('notif-hw-crit', c.notify_hardware_critical);
+        setChk('notif-sec', c.notify_security_alerts);
+      } catch {}
+    }
+
+    async function saveNotificationsConfig() {
+      const payload = {
+        toast_enabled: Boolean(document.getElementById('notif-toast-enabled')?.checked),
+        notify_backup_success: Boolean(document.getElementById('notif-bk-ok')?.checked),
+        notify_backup_warning: Boolean(document.getElementById('notif-bk-warn')?.checked),
+        notify_backup_failed: Boolean(document.getElementById('notif-bk-fail')?.checked),
+        notify_hardware_critical: Boolean(document.getElementById('notif-hw-crit')?.checked),
+        notify_security_alerts: Boolean(document.getElementById('notif-sec')?.checked),
+      };
+      try {
+        const res = await fetch('/api/notifications/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Notification settings saved.', 'success');
+        } else {
+          showToast(data.error || 'Failed to save notification settings.', 'error');
+        }
+      } catch {
+        showToast('Network error saving notification settings.', 'error');
+      }
+    }
+
+    async function sendTestToastNotification() {
+      try {
+        const res = await fetch('/api/notifications/test', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Test Windows Native Toast dispatched!', 'info');
+        } else {
+          showToast(data.error || 'Failed to dispatch test toast.', 'error');
+        }
+      } catch {
+        showToast('Network error sending test toast.', 'error');
+      }
+    }
+
+    syncThemeControls();
     fetchStatus();
     fetchHistory();
+    loadRetentionConfig();
     loadBackupDestDrives();
     loadEdrSummary();
     loadMonitorDevices();

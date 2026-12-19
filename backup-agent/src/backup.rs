@@ -193,15 +193,141 @@ pub async fn run_backup_job(
     guard.seconds_remaining = None;
     guard.cancel_requested = false;
     guard.backup_cancel_tx = None;
-    guard.last_status = Some(new_job.status);
+    guard.last_status = Some(new_job.status.clone());
     guard.last_error = if outcome.status == "SUCCESS" || outcome.status == "CANCELLED" {
         None
     } else {
-        outcome.error_message
+        outcome.error_message.clone()
     };
     if outcome.snapshot_created {
         guard.progress_percent = 100.0;
     }
+    let notifier = guard.notifications.clone();
+    drop(guard);
+
+    // Trigger desktop / Windows Native Toast notification for backup result
+    if let Some(hub) = notifier {
+        match outcome.status {
+            "SUCCESS" => {
+                let mb = outcome.data_added_bytes as f64 / (1024.0 * 1024.0);
+                hub.notify(
+                    "SUCCESS",
+                    "BACKUP",
+                    "Backup Completed Successfully",
+                    &format!(
+                        "{} new, {} modified (+{:.1} MB) in {:.1}s.",
+                        outcome.files_new, outcome.files_changed, mb, outcome.duration_secs
+                    ),
+                );
+            }
+            "PARTIAL" => {
+                hub.notify(
+                    "WARNING",
+                    "BACKUP",
+                    "Backup Completed with Warnings",
+                    "Snapshot created, but some files were locked or skipped. Open Backup History for details.",
+                );
+            }
+            "FAILED" => {
+                let reason = outcome
+                    .error_message
+                    .as_deref()
+                    .unwrap_or("Backup failed — check destination drive & logs.");
+                let short: String = reason.chars().take(160).collect();
+                hub.notify("CRITICAL", "BACKUP", "Backup Failed", &short);
+            }
+            _ => {}
+        }
+    }
+
+    // Automatic retention cleanup (`restic forget --keep-daily <N> --prune`) when configured
+    let retention = config.retention.normalized();
+    if outcome.snapshot_created && retention.enabled && retention.auto_prune {
+        println!(
+            "[retention] Running automatic retention prune (keep-daily={}, keep-weekly={}, keep-monthly={})...",
+            retention.keep_daily, retention.keep_weekly, retention.keep_monthly
+        );
+        match run_retention_prune(&config).await {
+            Ok(rep) => println!("[retention] Auto-prune completed: {}", rep.summary),
+            Err(err) => eprintln!("[retention] Auto-prune warning: {err}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PruneReport {
+    pub keep_daily: u32,
+    pub keep_weekly: u32,
+    pub keep_monthly: u32,
+    pub duration_secs: f64,
+    pub summary: String,
+    pub output: String,
+}
+
+/// Executes `restic forget --keep-daily <N> [--keep-weekly ...] [--keep-monthly ...] --prune`
+/// according to the active `[retention]` policy in `config.toml` (default: 7 days).
+pub async fn run_retention_prune(config: &Config) -> Result<PruneReport, String> {
+    let retention = config.retention.normalized();
+    let started = Instant::now();
+    let mut args = vec![
+        "-r".to_string(),
+        config.repository.path.clone(),
+        "forget".to_string(),
+        "--keep-daily".to_string(),
+        retention.keep_daily.to_string(),
+    ];
+    if retention.keep_weekly > 0 {
+        args.push("--keep-weekly".to_string());
+        args.push(retention.keep_weekly.to_string());
+    }
+    if retention.keep_monthly > 0 {
+        args.push("--keep-monthly".to_string());
+        args.push(retention.keep_monthly.to_string());
+    }
+    args.push("--prune".to_string());
+
+    let output = Command::new(crate::config::resolve_restic_binary())
+        .args(&args)
+        .env("RESTIC_PASSWORD", &config.repository.password)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| format!("Failed to execute restic forget --prune: {e}"))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    let duration_secs = (started.elapsed().as_secs_f64() * 10.0).round() / 10.0;
+
+    if !output.status.success() {
+        let err_text = if !stderr.is_empty() { stderr } else { stdout };
+        return Err(format!("Restic retention prune failed: {err_text}"));
+    }
+
+    let summary = format!(
+        "Retention policy applied (keep {} daily{}{}) in {:.1}s.",
+        retention.keep_daily,
+        if retention.keep_weekly > 0 {
+            format!(", {} weekly", retention.keep_weekly)
+        } else {
+            String::new()
+        },
+        if retention.keep_monthly > 0 {
+            format!(", {} monthly", retention.keep_monthly)
+        } else {
+            String::new()
+        },
+        duration_secs
+    );
+
+    Ok(PruneReport {
+        keep_daily: retention.keep_daily,
+        keep_weekly: retention.keep_weekly,
+        keep_monthly: retention.keep_monthly,
+        duration_secs,
+        summary,
+        output: if stdout.is_empty() { stderr } else { stdout },
+    })
 }
 
 fn is_remote_repo_url(repo_path: &str) -> bool {

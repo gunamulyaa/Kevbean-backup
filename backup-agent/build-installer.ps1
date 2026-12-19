@@ -11,14 +11,14 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-Write-Host "[1/3] Building release binary (kevbean-backup.exe)..." -ForegroundColor Cyan
+Write-Host "[1/3] Building release binaries (kevbean-backup.exe & kevbean-tray.exe)..." -ForegroundColor Cyan
 $cargoExe = (Get-Command cargo.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
 if (-not $cargoExe -and (Test-Path "$env:USERPROFILE\.cargo\bin\cargo.exe")) {
     $cargoExe = "$env:USERPROFILE\.cargo\bin\cargo.exe"
 }
 if (-not $cargoExe) { throw "cargo.exe tidak ditemukan di PATH atau %USERPROFILE%\.cargo\bin" }
-& $cargoExe build --release
-if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+& $cargoExe build --release --bins
+if ($LASTEXITCODE -ne 0) { throw "cargo build --release --bins failed" }
 
 $appVersion = "0.2.0"
 $cargoToml = Join-Path $PSScriptRoot "Cargo.toml"
@@ -33,7 +33,10 @@ $distDir = Join-Path $PSScriptRoot "dist"
 New-Item -ItemType Directory -Path $distDir -Force | Out-Null
 
 $exeSrc    = Join-Path $PSScriptRoot "target\release\kevbean-backup.exe"
+$traySrc   = Join-Path $PSScriptRoot "target\release\kevbean-tray.exe"
 $scriptSrc = Join-Path $PSScriptRoot "installer\install-kevbean-service.ps1"
+$cliWinSrc = Join-Path $PSScriptRoot "installer\install-cli.ps1"
+$cliLinSrc = Join-Path $PSScriptRoot "installer\install.sh"
 $cfgSrc    = @(
     (Join-Path $PSScriptRoot "config.toml"),
     (Join-Path $PSScriptRoot "Config.toml"),
@@ -43,7 +46,10 @@ $cfgSrc    = @(
 Write-Host "[2/3] Assembling portable distribution folder ($distDir)..." -ForegroundColor Cyan
 Remove-Item (Join-Path $distDir "backup-agent.exe") -Force -ErrorAction SilentlyContinue
 Copy-Item $exeSrc (Join-Path $distDir "kevbean-backup.exe") -Force
+if (Test-Path $traySrc) { Copy-Item $traySrc (Join-Path $distDir "kevbean-tray.exe") -Force }
 Copy-Item $scriptSrc (Join-Path $distDir "install-kevbean-service.ps1") -Force
+if (Test-Path $cliWinSrc) { Copy-Item $cliWinSrc (Join-Path $distDir "install-cli.ps1") -Force }
+if (Test-Path $cliLinSrc) { Copy-Item $cliLinSrc (Join-Path $distDir "install.sh") -Force }
 if ($cfgSrc) {
     Copy-Item $cfgSrc (Join-Path $distDir "config.toml") -Force
 }

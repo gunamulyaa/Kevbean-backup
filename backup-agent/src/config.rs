@@ -15,7 +15,11 @@ pub struct Config {
     pub repository: RepoConfig,
     pub backup: BackupConfig,
     #[serde(default)]
+    pub retention: RetentionConfig,
+    #[serde(default)]
     pub schedule: ScheduleConfig,
+    #[serde(default)]
+    pub notifications: NotificationConfig,
     #[serde(default)]
     pub security: SecurityConfig,
     #[serde(default)]
@@ -24,6 +28,108 @@ pub struct Config {
     pub monitor: MonitorConfig,
     #[serde(default)]
     pub ml: MlConfig,
+    #[serde(default)]
+    pub server: ServerConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ServerConfig {
+    /// HTTP bind address (e.g. "127.0.0.1:8080" for desktop or "0.0.0.0:8080" for server/LAN).
+    /// Overridden by `BACKUP_AGENT_BIND` environment variable when set.
+    #[serde(default = "default_bind_addr")]
+    pub bind_addr: String,
+}
+
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            bind_addr: default_bind_addr(),
+        }
+    }
+}
+
+fn default_bind_addr() -> String {
+    "127.0.0.1:8080".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RetentionConfig {
+    /// Enable automatic snapshot retention cleanup (`restic forget --prune`).
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Number of daily snapshots to keep (default: 7 days).
+    #[serde(default = "default_retention_keep_daily")]
+    pub keep_daily: u32,
+    /// Optional number of weekly snapshots to keep (0 = disabled).
+    #[serde(default)]
+    pub keep_weekly: u32,
+    /// Optional number of monthly snapshots to keep (0 = disabled).
+    #[serde(default)]
+    pub keep_monthly: u32,
+    /// Automatically run retention prune right after a successful backup.
+    #[serde(default = "default_true")]
+    pub auto_prune: bool,
+}
+
+impl Default for RetentionConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            keep_daily: default_retention_keep_daily(),
+            keep_weekly: 0,
+            keep_monthly: 0,
+            auto_prune: true,
+        }
+    }
+}
+
+impl RetentionConfig {
+    pub fn normalized(&self) -> Self {
+        let keep_daily = self.keep_daily.clamp(1, 365);
+        let keep_weekly = self.keep_weekly.min(104);
+        let keep_monthly = self.keep_monthly.min(60);
+        Self {
+            enabled: self.enabled,
+            keep_daily,
+            keep_weekly,
+            keep_monthly,
+            auto_prune: self.auto_prune,
+        }
+    }
+}
+
+fn default_retention_keep_daily() -> u32 {
+    7
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotificationConfig {
+    /// Enable Windows Native Toast notifications (delivered via kevbean-tray or interactive agent).
+    #[serde(default = "default_true")]
+    pub toast_enabled: bool,
+    #[serde(default = "default_true")]
+    pub notify_backup_success: bool,
+    #[serde(default = "default_true")]
+    pub notify_backup_warning: bool,
+    #[serde(default = "default_true")]
+    pub notify_backup_failed: bool,
+    #[serde(default = "default_true")]
+    pub notify_hardware_critical: bool,
+    #[serde(default = "default_true")]
+    pub notify_security_alerts: bool,
+}
+
+impl Default for NotificationConfig {
+    fn default() -> Self {
+        Self {
+            toast_enabled: true,
+            notify_backup_success: true,
+            notify_backup_warning: true,
+            notify_backup_failed: true,
+            notify_hardware_critical: true,
+            notify_security_alerts: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

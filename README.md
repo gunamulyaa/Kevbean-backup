@@ -1,11 +1,12 @@
 # Kevbean Backup — All-in-One Backup, Device Monitor, EDR & Embedded AI Agent
 
-**Kevbean Backup** (`kevbean-backup`) is a lightweight, single-binary **Rust** desktop and server agent that unifies four essential capabilities behind one clean local Web Dashboard (`http://127.0.0.1:8080`):
+**Kevbean Backup** (`kevbean-backup`) is a lightweight, single-binary **Rust** desktop and server agent that unifies five essential capabilities behind a modern, beginner-friendly Web Dashboard (`http://127.0.0.1:8080`, **Light & Dark Mode**):
 
-1. **Encrypted Backup & Restore** — Powered by **Restic** with Windows VSS, fast compression, automatic scheduling, and 3-mode recovery (File/Folder, Volume, Bare-Metal).
+1. **Encrypted Backup, Retention & Restore** — Powered by **Restic** with Windows VSS, fast compression, automatic scheduling, **7-day default retention auto-prune** (`restic forget --prune`), clear **Success / Warning / Failed** status indicators, and 3-mode recovery (File/Folder, Volume, Bare-Metal).
 2. **Real-Time & 24-Hour Device Monitoring** — Interactive charts for **CPU (total & per-core)**, **RAM & Swap**, **ROM/Storage**, **Disk I/O**, **Network RX/TX**, **Laptop Battery & Health**, **Temperature Sensors**, **Top Processes**, threshold alerts, and **multi-device LAN/VPN monitoring**.
 3. **Fault-Isolated Security & EDR** — Real-time **YARA-X** & SHA-256 antivirus, quarantine vault, open port audit, local CVE/IOC scanning, and threat intelligence feed sync.
 4. **Embedded Machine Learning & Deep Learning (ONNX)** — 100% pure-Rust ONNX inference (`tract-onnx`) + online adaptive ML with **zero Python or GPU required at runtime** for anomaly detection, storage/battery forecasting, memory leak tracking, zero-day static malware classification, behavioral ransomware detection, and smart backup scheduling.
+5. **Windows System Tray, Native Toast & Server CLI** — Companion **`kevbean-tray.exe`** desktop tray app with live color-coded status icon & **Windows Native Toast Notifications**, plus full **CLI subcommands** and **Linux/Windows Server CLI installers**.
 
 ---
 
@@ -17,10 +18,11 @@ Everything runs inside a single compiled binary (`kevbean-backup.exe` on Windows
 
 ```mermaid
 flowchart TD
-    User["User Browser\nhttp://127.0.0.1:8080"] <--> Web["Axum Web Server + Embedded UI\n(src/web.rs & assets/index.html)"]
+    User["User Browser\nhttp://127.0.0.1:8080\n(Sidebar UI · Light & Dark Mode)"] <--> Web["Axum Web Server + Embedded UI\n(src/web.rs & assets/index.html)"]
+    Tray["Windows System Tray App\n(kevbean-tray.exe · Session 1)\n• Live Status Icon & Quick Menu\n• Windows Native Toast Pop-ups"] <-->|"Poll Status & Notifications"| Web
 
-    subgraph Core["Kevbean Single-Binary Rust Agent"]
-        Web <--> Backup["Backup & Restore Engine\n• Restic CLI + Windows VSS\n• Automatic Scheduler\n• 1-Click Self-Updater"]
+    subgraph Core["Kevbean Single-Binary Rust Agent (kevbean-backup)"]
+        Web <--> Backup["Backup, Retention & Restore Engine\n• Restic CLI + Windows VSS\n• 7-Day Default Auto-Prune\n• Scheduler & 1-Click Updater"]
         Web <--> Monitor["Device Monitor Runtime\n• 2s Live Sampler + 24h SQLite\n• Win32/WMI & Linux Battery\n• Threshold Alerts & Multi-Device Proxy"]
         Web <--> EDR["Fault-Isolated Security & EDR\n• Real-Time FS Watcher (notify)\n• YARA-X + SHA-256 + Quarantine\n• Port Audit & CVE/IOC Feeds"]
         Web <--> ML["Embedded AI / ML Engine (src/ml/)\n• tract-onnx Deep Learning\n• Hourly Adaptive Anomaly & Forecast\n• Memory Leak & Idle-Window ML"]
@@ -78,7 +80,8 @@ Every component was chosen for **low overhead, reliability, offline-first operat
 | **Security & EDR** | **YARA-X** (pure Rust), **notify**, **sha2**, **netstat2**, **reqwest** | Real-time filesystem monitoring, pure-Rust YARA rule scanning, SHA-256 IOC matching, `.qvault` quarantine isolation, open TCP/UDP port auditing, and CISA KEV/IOC feed syncing with offline fallback. |
 | **Embedded Deep Learning** | **tract-onnx** (pure Rust), **ONNX Opset-13** | Runs embedded `.onnx` neural networks (`telemetry_autoencoder.onnx` & `malware_static.onnx`) directly inside the Rust binary in `< 2 ms` — no Python, CUDA, or external DLLs required. |
 | **Offline Model Training** | **PyTorch** (`ml-training/*.py`) & Rust Trainer (`examples/train_onnx_models.rs`) | Reproducible training pipelines to re-train and export custom `.onnx` models and hot-reload them from `models/`. |
-| **Packaging & OS Services** | **windows-service**, **PowerShell**, **Inno Setup 6**, **Linux `systemd`** | Installs and runs cleanly as a native Windows Service (`LocalSystem` with auto-restart) or Linux `systemd` daemon, plus a 1-click GUI installer (`KevbeanBackupAgent-Setup.exe`). |
+| **Desktop Tray & Notifications** | **`tray-icon`**, **`winrt-notification`**, **`windows-sys`** | Lightweight Windows System Tray companion (`kevbean-tray.exe`) with dynamic green/blue/amber/red status icon, right-click actions, and real Windows Native Toast Notifications even when the agent runs as a Session-0 Windows Service. |
+| **Packaging & OS Services** | **windows-service**, **PowerShell**, **Inno Setup 6**, **Linux `systemd`** | Installs cleanly via GUI Installer (`KevbeanBackupAgent-Setup.exe`), Windows CLI/Server installer (`install-cli.ps1`), or Linux/Server CLI installer (`install.sh`). |
 
 ---
 
@@ -97,15 +100,49 @@ Every component was chosen for **low overhead, reliability, offline-first operat
 
 ## Quick Start
 
-### Option A — Windows Installer (Easiest)
-1. Build or obtain `KevbeanBackupAgent-Setup.exe` (generated via `backup-agent\build-installer.bat` using Inno Setup 6).
+### Option A — Windows GUI Installer (Easiest for Desktop)
+1. Build or download `KevbeanBackupAgent-Setup.exe` (built via `backup-agent\build-installer.bat` using Inno Setup 6).
 2. Run **`KevbeanBackupAgent-Setup.exe`** as Administrator.
-   - Installs binaries to `C:\Program Files\KevbeanBackupAgent\` (including `restic.exe`).
+   - Installs `kevbean-backup.exe`, `kevbean-tray.exe`, and `restic.exe` to `C:\Program Files\KevbeanBackupAgent\`.
    - Stores configuration & SQLite database safely in `C:\ProgramData\KevbeanBackupAgent\`.
-   - Registers and starts the **`KevbeanBackupAgent`** Windows Service automatically.
-3. Open **`http://127.0.0.1:8080`** in your browser.
+   - Registers and starts the **`KevbeanBackupAgent`** Windows Service (`LocalSystem` + VSS) and enables **`kevbean-tray.exe`** System Tray & Native Toast Notifications at Windows sign-in.
+3. Open **`http://127.0.0.1:8080`** (or double-click the **KB** System Tray icon).
 
-### Option B — Build from Source (Windows & Linux)
+### Option B — CLI & Server Installers (Headless / Automation)
+
+**Linux & Server (`systemd`):**
+```bash
+# Headless server mode (binds 0.0.0.0:8080, auto-installs restic, 7-day retention)
+sudo bash backup-agent/installer/install.sh --server \
+  --repo /mnt/backup/restic-repo \
+  --password "CHANGE_ME_STRONG_PASSWORD" \
+  --sources "/etc,/home,/var/www" \
+  --retention-days 7
+```
+
+**Windows Desktop or Windows Server (PowerShell as Administrator):**
+```powershell
+# Desktop mode (Windows Service + System Tray + Native Toast)
+powershell -ExecutionPolicy Bypass -File .\backup-agent\installer\install-cli.ps1 -Mode desktop
+
+# Headless Windows Server mode (binds 0.0.0.0:8080, opens LAN firewall, 7-day retention, no tray)
+powershell -ExecutionPolicy Bypass -File .\backup-agent\installer\install-cli.ps1 -Mode server `
+  -RepoPath "D:/Backups/restic-repo" `
+  -Password "CHANGE_ME_STRONG_PASSWORD" `
+  -Sources "C:/Data,D:/WebApps" `
+  -RetentionDays 7
+```
+
+**Built-in CLI Commands (SSH / Terminal):**
+```bash
+kevbean-backup init-config --repo /mnt/backup/restic-repo --sources "/etc,/home" --retention-days 7 --bind 0.0.0.0:8080
+kevbean-backup status      # Check live agent & last backup status
+kevbean-backup backup      # Run an immediate backup from terminal
+kevbean-backup prune       # Apply retention policy (restic forget --prune) immediately
+kevbean-backup service status
+```
+
+### Option C — Build from Source (Windows & Linux)
 
 **Prerequisites:**
 - [Rust toolchain](https://rustup.rs/) (`cargo`, `rustc`)
@@ -135,20 +172,21 @@ Open **`http://127.0.0.1:8080`** in your browser.
 
 ## How to Use Each Feature
 
-### 1. Backup Tab
-- **Run / Cancel Backup**: Click **Run Backup Now** to start an encrypted Restic snapshot. You can cancel safely at any time (auto-runs `restic unlock`).
+### 1. Backup Page
+- **Backup Status Hero & Action**: Displays a clear visual outcome indicator (**✓ Green = Success**, **⚠ Amber = Completed with Warnings / Skipped Files**, **✕ Red = Failed**, **↻ Blue = Running**) alongside the **Run Backup Now** / **Cancel Backup** controls (kept cleanly on the Backup page, not cluttering the global header).
 - **Destination & Speed**: Change the destination repository path (with 1-click detected drive buttons), pick compression (`auto` recommended, `fastest`, `off`, or `max`), set parallel file readers, and toggle automatic dev-cache skipping (`.cargo`, `node_modules`, `target`, `.ollama`, etc.).
 - **AI Backup Forecast**: Displays estimated duration of the next backup, monthly repository growth, destination drive capacity runway, and whether current CPU/RAM/battery conditions are ideal to back up now.
 
-### 2. Restore Tab
+### 2. Restore Page
 - **File / Folder Restore**: Browse or search any historical Restic snapshot and restore selected items to any target folder.
 - **Volume Restore**: Restore a snapshot directly to a mounted volume (with built-in protection against overwriting the live OS drive).
 - **Bare-Metal Recovery (BMR)**: Captures host OS/partition layout and generates downloadable WinPE PowerShell or Linux Live Bash recovery scripts.
 
-### 3. Schedule & App Tab
-- **Automatic Schedule**: Choose **Manual**, **Once a Day**, **Multiple / Day** (fixed times or interval hours), or **Weekly** — hot-reloads without restarting.
-- **AI 24-Hour Optimal Backup Window**: View the hourly idle heatmap learned from your device's real CPU, Disk I/O, and AC charger usage, then click **Apply** on any recommended hour to schedule backups when your PC is quietest.
-- **1-Click Self-Update**: Update `kevbean-backup.exe` directly via **GitHub Releases**, **Direct `.exe` Upload**, or a local build path — with automatic `.bak` backup and rollback safety.
+### 3. Settings Page (Retention, Notifications, Schedule, Updates & Service)
+- **Snapshot Retention Policy (Default: 7 Days)**: Automatically keeps the last 7 daily snapshots (customizable daily/weekly/monthly) and runs `restic forget --prune` after backups — plus a **Run Prune Now** button.
+- **Windows Native Toast Notifications**: Enable/disable native desktop toasts and choose which events notify you (Backup Success/Warning/Failed, Hardware Critical, Security/AI Alerts), plus a **Send Test Toast** button.
+- **Automatic Schedule & AI 24-Hour Idle Heatmap**: Choose Manual, Daily, Multiple/Day, or Weekly schedules, or click **Apply** on AI's top-3 quietest hours.
+- **1-Click Self-Update**: Update `kevbean-backup.exe` cleanly from Settings via **GitHub Releases**, **Direct `.exe` Upload**, or local build path (with automatic `.bak` rollback safety).
 
 ### 4. Security & EDR Tab
 - **Real-Time Protection**: Watches your folders with `yara-x` + SHA-256 IOC hashes and monitors processes for shadow-copy/backup tampering. Heavy scans automatically defer whenever a backup is running.
@@ -219,6 +257,24 @@ compression = "auto"      # "auto" | "fastest" | "off" | "max"
 read_concurrency = 4
 skip_dev_caches = true
 
+[retention]
+enabled = true
+keep_daily = 7             # Default: keep last 7 daily snapshots
+keep_weekly = 0
+keep_monthly = 0
+auto_prune = true
+
+[notifications]
+toast_enabled = true
+notify_backup_success = true
+notify_backup_warning = true
+notify_backup_failed = true
+notify_hardware_critical = true
+notify_security_alerts = true
+
+[server]
+bind_addr = "127.0.0.1:8080"   # Use "0.0.0.0:8080" for LAN / headless server
+
 [schedule]
 enabled = false
 mode = "daily"            # "disabled" | "daily" | "multiple_daily" | "weekly"
@@ -264,6 +320,7 @@ smart_schedule_defer = true
 | Group | Endpoints |
 | :--- | :--- |
 | **Backup & Restore** | `GET /api/status`, `POST /api/backup/now`, `POST /api/backup/cancel`, `POST /api/backup/destination`, `GET /api/history`, `GET /api/snapshots`, `GET/POST /api/restore/*` |
+| **Retention & Toasts** | `GET/POST /api/retention`, `POST /api/retention/prune`, `GET/POST /api/notifications/config`, `GET /api/notifications/poll`, `POST /api/notifications/test` |
 | **Schedule & Update** | `GET/POST /api/schedule`, `GET /api/update/check`, `POST /api/update/apply`, `POST /api/update/upload` |
 | **Security & EDR** | `GET /api/edr/summary`, `GET /api/edr/events`, `GET /api/edr/quarantine`, `POST /api/edr/quarantine/:id/restore`, `DELETE /api/edr/quarantine/:id`, `GET /api/edr/vulns`, `POST /api/edr/scan` |
 | **Device Monitor & Fleet** | `GET /api/monitor/snapshot`, `GET /api/monitor/history?range=live\|1h\|6h\|24h`, `GET/DELETE /api/monitor/alerts`, `GET/POST /api/monitor/thresholds`, `GET/POST /api/monitor/devices`, `DELETE /api/monitor/devices/:id`, `GET /api/monitor/devices/:id/{snapshot,history,alerts,ml/insights}` |
@@ -296,10 +353,12 @@ Kevbean-backup/
     │   ├── index.html                   # Embedded single-page Web Dashboard UI (5 tabs)
     │   └── kevbean.{ico,png}, favicon.png
     ├── rules/eicar_test.yar             # Safe YARA verification rules
-    ├── installer/                       # Windows Service, Inno Setup & Linux systemd scripts
+    ├── installer/                       # GUI Inno Setup, Windows CLI (install-cli.ps1) & Linux/Server CLI (install.sh)
     └── src/
-        ├── main.rs                      # CLI flags, service lifecycle & fault-isolated workers
-        ├── config.rs                    # config.toml schema ([backup], [schedule], [security], [monitor], [ml])
+        ├── main.rs                      # CLI subcommands (init-config/status/backup/prune/service) & runtime
+        ├── bin/kevbean-tray.rs          # Windows System Tray companion app + Native Toast delivery
+        ├── notifications.rs             # NotificationHub queue & WinRT Native Toast helper
+        ├── config.rs                    # config.toml schema ([backup], [retention], [notifications], [schedule], [security], [monitor], [ml], [server])
         ├── db.rs                        # SQLite schema & CRUD (backup, EDR, 24h monitor, fleet & ML tables)
         ├── web.rs                       # Axum HTTP routes, multi-device proxy & embedded static assets
         ├── backup.rs, restore.rs, scheduler.rs, service.rs, updater.rs

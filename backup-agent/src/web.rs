@@ -1,8 +1,11 @@
 use crate::backup;
-use crate::config::{Config, MlConfig, MonitorThresholds, ScheduleConfig};
+use crate::config::{
+    Config, MlConfig, MonitorThresholds, NotificationConfig, RetentionConfig, ScheduleConfig,
+};
 use crate::db::Database;
 use crate::edr::EdrRuntime;
 use crate::ml::MlRuntime;
+use crate::notifications::NotificationHub;
 use crate::restore::{self, BmrKitRequest, RestoreRequest};
 use crate::scheduler;
 use crate::service;
@@ -103,6 +106,7 @@ pub struct AppState {
     pub edr: Option<Arc<EdrRuntime>>,
     pub monitor: Option<Arc<DeviceMonitorRuntime>>,
     pub ml: Option<Arc<MlRuntime>>,
+    pub notifications: Option<Arc<NotificationHub>>,
 }
 
 impl AppState {
@@ -147,6 +151,7 @@ impl AppState {
             edr: None,
             monitor: None,
             ml: None,
+            notifications: None,
         }
     }
 
@@ -332,6 +337,18 @@ pub fn create_router(state: SharedState) -> Router {
         )
         .route("/api/ml/config", post(ml_update_config_handler))
         .route("/api/ml/reload-models", post(ml_reload_models_handler))
+        // Retention Policy (default 7 days) & Windows Native Toast Notifications API
+        .route(
+            "/api/retention",
+            get(get_retention_handler).post(update_retention_handler),
+        )
+        .route("/api/retention/prune", post(run_retention_prune_handler))
+        .route(
+            "/api/notifications/config",
+            get(get_notifications_config_handler).post(update_notifications_config_handler),
+        )
+        .route("/api/notifications/poll", get(poll_notifications_handler))
+        .route("/api/notifications/test", post(test_notification_handler))
         // Self-Update routes
         .route("/api/update/check", get(check_update_handler))
         .route("/api/update/config", post(save_update_config_handler))
@@ -2724,4 +2741,176 @@ async fn ml_reload_models_handler(State(state): State<SharedState>) -> Response 
         )
             .into_response(),
     }
+}
+
+// ============================================================================
+// Retention Policy (default 7 days) & Windows Native Toast Notifications
+// ============================================================================
+
+#[derive(Debug, Deserialize)]
+struct NotificationPollQuery {
+    since_id: Option<u64>,
+}
+
+async fn get_retention_handler(State(state): State<SharedState>) -> Response {
+    let retention = {
+        let guard = state.lock().await;
+        guard.config.retention.normalized()
+    };
+    (StatusCode::OK, Json(retention)).into_response()
+}
+
+async fn update_retention_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<RetentionConfig>,
+) -> Response {
+    let norm = req.normalized();
+    let (config_path, config_to_save) = {
+        let mut guard = state.lock().await;
+        guard.config.retention = norm.clone();
+        (guard.config_path.clone(), guard.config.clone())
+    };
+    if let Err(err) = config_to_save.save(&config_path) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Failed to save retention policy: {err}") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "retention": norm,
+            "message": format!("Retention policy saved (keep {} daily snapshots).", norm.keep_daily)
+        })),
+    )
+        .into_response()
+}
+
+async fn run_retention_prune_handler(State(state): State<SharedState>) -> Response {
+    let config = {
+        let guard = state.lock().await;
+        if guard.status == AgentStatus::Running {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({ "error": "Cannot run retention prune while a backup or restore is active." })),
+            )
+                .into_response();
+        }
+        guard.config.clone()
+    };
+
+    match backup::run_retention_prune(&config).await {
+        Ok(rep) => (StatusCode::OK, Json(rep)).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": err })),
+        )
+            .into_response(),
+    }
+}
+
+async fn get_notifications_config_handler(State(state): State<SharedState>) -> Response {
+    let (cfg, recent) = {
+        let guard = state.lock().await;
+        let rec = guard
+            .notifications
+            .as_ref()
+            .map(|h| h.recent(15))
+            .unwrap_or_default();
+        (guard.config.notifications.clone(), rec)
+    };
+    (
+        StatusCode::OK,
+        Json(json!({
+            "config": cfg,
+            "recent": recent,
+        })),
+    )
+        .into_response()
+}
+
+async fn update_notifications_config_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<NotificationConfig>,
+) -> Response {
+    let (config_path, config_to_save, hub_opt) = {
+        let mut guard = state.lock().await;
+        guard.config.notifications = req.clone();
+        (
+            guard.config_path.clone(),
+            guard.config.clone(),
+            guard.notifications.clone(),
+        )
+    };
+    if let Some(hub) = hub_opt {
+        hub.update_config(req.clone());
+    }
+    if let Err(err) = config_to_save.save(&config_path) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Failed to save notification settings: {err}") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "config": req,
+            "message": "Notification settings saved."
+        })),
+    )
+        .into_response()
+}
+
+async fn poll_notifications_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<NotificationPollQuery>,
+) -> Response {
+    let hub_opt = {
+        let guard = state.lock().await;
+        guard.notifications.clone()
+    };
+    let since_id = query.since_id.unwrap_or(0);
+    let (latest_id, events) = match hub_opt {
+        Some(h) => h.poll_since(since_id),
+        None => (0, Vec::new()),
+    };
+    (
+        StatusCode::OK,
+        Json(json!({
+            "latest_id": latest_id,
+            "events": events,
+        })),
+    )
+        .into_response()
+}
+
+async fn test_notification_handler(State(state): State<SharedState>) -> Response {
+    let hub_opt = {
+        let guard = state.lock().await;
+        guard.notifications.clone()
+    };
+    let Some(hub) = hub_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Notification hub not initialized." })),
+        )
+            .into_response();
+    };
+    let ev = hub.notify(
+        "INFO",
+        "TEST",
+        "Test Notification",
+        "Windows Native Toast notifications are active and connected to Kevbean Backup.",
+    );
+    (
+        StatusCode::OK,
+        Json(json!({
+            "sent": ev.is_some(),
+            "event": ev,
+            "message": "Test notification dispatched (ensure kevbean-tray is running in Windows Service mode)."
+        })),
+    )
+        .into_response()
 }

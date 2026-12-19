@@ -119,3 +119,24 @@ ai_edr_mode = "alert_only"
 ai_quarantine_threshold = 0.92
 # Enable smart backup idle-window recommendations & deferral hints
 smart_schedule_defer = true
+
+[retention]
+# Automatic Restic snapshot retention & prune policy (default: 7 days)
+enabled = true
+keep_daily = 7
+keep_weekly = 0
+keep_monthly = 0
+auto_prune = true
+
+[notifications]
+# Windows Native Toast notifications (delivered via kevbean-tray.exe or interactive mode)
+toast_enabled = true
+notify_backup_success = true
+notify_backup_warning = true
+notify_backup_failed = true
+notify_hardware_critical = true
+notify_security_alerts = true
+
+[server]
+# Use "127.0.0.1:8080" for local desktop or "0.0.0.0:8080" for LAN / headless server
+bind_addr = "127.0.0.1:8080"

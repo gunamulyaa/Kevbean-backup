@@ -513,6 +513,9 @@ mod tests {
             update: Default::default(),
             monitor: Default::default(),
             ml: Default::default(),
+            retention: Default::default(),
+            notifications: Default::default(),
+            server: Default::default(),
         };
 
         let db = Database::new(&db_path).unwrap();
@@ -659,6 +662,9 @@ mod tests {
             update: Default::default(),
             monitor: Default::default(),
             ml: Default::default(),
+            retention: Default::default(),
+            notifications: Default::default(),
+            server: Default::default(),
         };
         let _ = &mut cfg;
 
