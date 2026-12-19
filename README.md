@@ -1,4 +1,4 @@
-<img width="936" height="434" alt="image" src="https://github.com/user-attachments/assets/69ba4689-c715-48e2-9e4d-7b6444f99dff" /># Kevbean Backup — All-in-One Backup, Device Monitor, EDR & Embedded AI Agent
+# Kevbean Backup — All-in-One Backup, Device Monitor, EDR & Embedded AI Agent
 
 **Kevbean Backup** (`kevbean-backup`) is a lightweight, single-binary **Rust** desktop and server agent that unifies five essential capabilities behind a modern, beginner-friendly Web Dashboard (`http://127.0.0.1:8080`, **Light & Dark Mode**):
 
