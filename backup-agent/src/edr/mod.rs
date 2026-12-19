@@ -493,6 +493,8 @@ mod tests {
                 use_vss: false,
                 vss_fallback: true,
                 compression: "auto".into(),
+                read_concurrency: 4,
+                skip_dev_caches: true,
             },
             schedule: ScheduleConfig::default(),
             security: SecurityConfig {
@@ -508,6 +510,9 @@ mod tests {
                 feed_sync_interval_hours: 0,
                 feed_urls: Default::default(),
             },
+            update: Default::default(),
+            monitor: Default::default(),
+            ml: Default::default(),
         };
 
         let db = Database::new(&db_path).unwrap();
@@ -630,6 +635,8 @@ mod tests {
                 use_vss: false,
                 vss_fallback: true,
                 compression: "auto".into(),
+                read_concurrency: 4,
+                skip_dev_caches: true,
             },
             schedule: ScheduleConfig::default(),
             security: SecurityConfig {
@@ -649,6 +656,9 @@ mod tests {
                     ioc_url: "http://127.0.0.1:1/offline-ioc.txt".into(),
                 },
             },
+            update: Default::default(),
+            monitor: Default::default(),
+            ml: Default::default(),
         };
         let _ = &mut cfg;
 
@@ -659,6 +669,7 @@ mod tests {
             config_path.clone(),
             db_path.clone(),
             false,
+            None,
         )));
 
         let rt = EdrRuntime::initialize(

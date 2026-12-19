@@ -127,6 +127,14 @@
         <span>Security &amp; EDR</span>
         <span id="nav-edr-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">0</span>
       </button>
+      <button
+        id="nav-tab-monitor"
+        onclick="switchMainTab('monitor')"
+        class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50"
+      >
+        <span>Device Monitor</span>
+        <span id="nav-monitor-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">0</span>
+      </button>
     </nav>
 
     <!-- Toast Notification -->
@@ -296,6 +304,32 @@
             <strong>Tip:</strong> Compression <code class="font-mono">max</code> is 5x–15x slower on large backups. Switch to <strong>Auto</strong> or <strong>Fastest</strong> and click <strong>Save Settings</strong> for much faster backups.
           </div>
         </div>
+      </section>
+
+      <!-- AI Smart Backup Forecast Card -->
+      <section id="ml-backup-forecast-card" class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-forest">AI Backup Forecast &amp; Readiness</h2>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">ML Predictor</span>
+          </div>
+          <span id="ml-bk-defer-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sage text-forest">Checking...</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="rounded-xl bg-canvas border border-sage p-3">
+            <div class="text-[11px] text-forest/60">Estimasi Durasi Berikutnya</div>
+            <div id="ml-bk-est-dur" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-canvas border border-sage p-3">
+            <div class="text-[11px] text-forest/60">Pertumbuhan Repo / Bulan</div>
+            <div id="ml-bk-est-growth" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
+          </div>
+          <div class="rounded-xl bg-canvas border border-sage p-3">
+            <div class="text-[11px] text-forest/60">Estimasi Kapasitas Drive</div>
+            <div id="ml-bk-est-runway" class="text-base font-bold font-mono text-forest mt-0.5">—</div>
+          </div>
+        </div>
+        <p id="ml-bk-summary" class="text-xs text-forest/75">Menganalisis histori backup &amp; kondisi perangkat...</p>
       </section>
 
       <!-- Backup History Table -->
@@ -915,6 +949,29 @@
         </div>
       </section>
 
+      <!-- AI Smart Idle-Window Schedule Recommender -->
+      <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-forest">AI Optimal Backup Window (24h Heatmap)</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">Adaptive ML</span>
+            </div>
+            <p class="text-xs text-forest/65 mt-0.5">Mempelajari pola CPU, Disk I/O, dan status charger per jam untuk merekomendasikan jam backup paling tidak mengganggu.</p>
+          </div>
+          <button onclick="loadMlBackupRecommendations()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">Refresh AI</button>
+        </div>
+
+        <div id="ml-sched-heatmap" class="grid gap-1 items-end h-20 pt-2" style="grid-template-columns: repeat(24, minmax(0, 1fr));"></div>
+        <div class="flex items-center justify-between text-[10px] font-mono text-forest/55">
+          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span>
+        </div>
+
+        <div id="ml-sched-top-windows" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="rounded-xl bg-canvas border border-sage p-3 text-forest/60">Memuat rekomendasi jam optimal...</div>
+        </div>
+      </section>
+
       <!-- Simple Download Installer Card -->
       <section class="rounded-2xl bg-white border border-sage p-5 sm:p-6 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1051,6 +1108,55 @@
             Loading...
           </div>
         </details>
+      </section>
+
+      <!-- AI Zero-Day Malware & Behavioral Ransomware Shield (ONNX Deep Learning) -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-bold text-forest">AI Zero-Day &amp; Ransomware Shield</h3>
+              <span id="ml-edr-model-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sage text-forest">ONNX DL</span>
+              <span id="ml-edr-guard-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">Ransomware Guard: NORMAL</span>
+            </div>
+            <p class="text-xs text-forest/65 mt-0.5">Klasifikasi Deep Learning (16 fitur statis + Shannon Entropy) &amp; pemantau pola enkripsi massal real-time.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="ml-edr-mode-select" onchange="saveMlConfigFromUi()" class="rounded-xl bg-canvas border border-sage px-2.5 py-1.5 text-xs font-semibold text-forest">
+              <option value="alert_only">Mode: Alert Only (Safe)</option>
+              <option value="auto_quarantine">Mode: Auto-Quarantine (≥92%)</option>
+            </select>
+            <button onclick="reloadMlOnnxModels()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">Reload .onnx</button>
+          </div>
+        </div>
+
+        <!-- On-Demand AI File Analyzer -->
+        <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2.5">
+          <div class="text-[11px] font-bold text-forest uppercase tracking-wider">Uji Analisis File dengan Deep Learning (On-Demand)</div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="ml-analyze-path-input" type="text" placeholder="Masukkan path file, mis. C:\Users\YourName\Downloads\sample.exe" class="flex-1 rounded-xl bg-white border border-sage px-3 py-2 text-xs font-mono text-forest focus:outline-none focus:ring-2 focus:ring-olive" />
+            <button onclick="analyzeFileWithAi()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition whitespace-nowrap">Analyze with AI</button>
+          </div>
+          <div id="ml-analyze-result" class="hidden rounded-xl border p-3 text-xs space-y-1"></div>
+        </div>
+
+        <!-- AI Verdicts History -->
+        <div class="overflow-x-auto max-h-56 overflow-y-auto rounded-xl border border-sage">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-canvas text-[10px] uppercase tracking-wider text-forest/65 sticky top-0">
+              <tr>
+                <th class="px-3 py-2">Waktu</th>
+                <th class="px-3 py-2">Verdict</th>
+                <th class="px-3 py-2 text-right">Risk %</th>
+                <th class="px-3 py-2 text-right">Entropy</th>
+                <th class="px-3 py-2">File &amp; Alasan AI</th>
+              </tr>
+            </thead>
+            <tbody id="ml-edr-verdicts-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="5" class="px-3 py-4 text-center text-forest/50">Belum ada hasil analisis AI. Gunakan "Analyze with AI" atau tunggu event file baru.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <!-- 4 Security KPI Cards -->
@@ -1205,6 +1311,536 @@
         </div>
       </section>
     </div>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: DEVICE MONITOR (MULTI-DEVICE, 24H CHARTS & ALERTS) -->
+    <!-- ========================================================= -->
+    <div id="view-monitor" class="hidden space-y-5">
+
+      <!-- Multi-Device Fleet Selector -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-forest">Monitored Devices</h2>
+            <p class="text-xs text-forest/65 mt-0.5">
+              Pantau perangkat lokal &amp; perangkat lain (LAN/remote agent) dalam satu dashboard. Klik kartu device untuk melihat detail &amp; grafik 24 jam.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="mon-fleet-count" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sage text-forest">1 Device</span>
+            <button
+              onclick="toggleAddDeviceForm()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition shadow-sm"
+            >
+              <span>+ Add Device</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Add Remote Device Form -->
+        <div id="mon-add-device-panel" class="hidden rounded-xl bg-canvas border border-mint/70 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-forest uppercase tracking-wider">Tambah Remote Device</h3>
+            <button onclick="toggleAddDeviceForm(false)" class="text-xs text-forest/60 hover:text-forest">Tutup ✕</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-forest/80 mb-1">Nama Device</label>
+              <input id="mon-new-dev-name" type="text" placeholder="mis. Laptop Kantor / Server Ubuntu" class="w-full rounded-xl bg-white border border-sage px-3 py-2 text-xs text-forest focus:outline-none focus:ring-2 focus:ring-olive" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-forest/80 mb-1">URL Agent (IP:Port)</label>
+              <input id="mon-new-dev-url" type="text" placeholder="http://192.168.1.50:8080" class="w-full rounded-xl bg-white border border-sage px-3 py-2 text-xs font-mono text-forest focus:outline-none focus:ring-2 focus:ring-olive" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-forest/80 mb-1">Catatan (Opsional)</label>
+              <input id="mon-new-dev-notes" type="text" placeholder="mis. Ruang Server / Laptop Divisi" class="w-full rounded-xl bg-white border border-sage px-3 py-2 text-xs text-forest focus:outline-none focus:ring-2 focus:ring-olive" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <p class="text-[11px] text-forest/65">
+              Tip: Pada device remote yang menjalankan <code class="font-mono bg-white px-1 py-0.5 rounded border border-sage">kevbean-backup</code>, set <code class="font-mono bg-white px-1 py-0.5 rounded border border-sage">BACKUP_AGENT_BIND=0.0.0.0:8080</code> agar bisa diakses lewat LAN.
+            </p>
+            <button onclick="submitAddRemoteDevice()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-forest hover:bg-olive text-white transition">
+              Simpan Device
+            </button>
+          </div>
+        </div>
+
+        <!-- Fleet Cards Grid -->
+        <div id="mon-devices-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div class="rounded-xl border border-sage bg-canvas p-4 text-xs text-forest/60">Memuat daftar device...</div>
+        </div>
+      </section>
+
+      <!-- Active Threshold Alerts Banner -->
+      <section id="mon-active-alerts-box" class="hidden rounded-2xl border p-4 shadow-sm space-y-2.5"></section>
+
+      <!-- AI Device Health, Deep Autoencoder Anomaly, Forecasting & Memory Leak Panel -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm font-bold text-forest">AI Device Intelligence</h2>
+              <span id="ml-dev-ae-pill" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sage text-forest">ONNX Autoencoder</span>
+              <span id="ml-dev-learn-pill" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-canvas border border-sage text-forest/75">Baseline —</span>
+            </div>
+            <p id="ml-dev-summary" class="text-xs text-forest/70 mt-0.5">Memuat skor kesehatan AI, deteksi anomali adaptif, proyeksi storage, dan pelacak memory leak...</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="ml-sensitivity-select" class="text-[11px] font-semibold text-forest/70">Sensitivitas:</label>
+            <select id="ml-sensitivity-select" onchange="saveMlConfigFromUi()" class="rounded-xl bg-canvas border border-sage px-2.5 py-1.5 text-xs font-semibold text-forest">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <!-- AI Health Score -->
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>AI Health Score</span>
+              <span id="ml-dev-health-lbl" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">—</span>
+            </div>
+            <div id="ml-dev-health-score" class="text-2xl font-bold font-mono text-forest">—/100</div>
+            <div class="text-[10px] text-forest/60">Skor komposit anomali, suhu &amp; leak</div>
+          </div>
+
+          <!-- Adaptive Anomaly Score -->
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>Anomaly Score</span>
+              <span id="ml-dev-anom-sev" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">NORMAL</span>
+            </div>
+            <div id="ml-dev-anom-score" class="text-2xl font-bold font-mono text-forest">0.0</div>
+            <div id="ml-dev-anom-meta" class="text-[10px] font-mono text-forest/65 truncate">AE MSE: — · Z: —</div>
+          </div>
+
+          <!-- Forecasts -->
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-1 sm:col-span-2">
+            <div class="text-[11px] font-semibold text-forest/70">Proyeksi Storage &amp; Baterai (Time-Series ML)</div>
+            <div id="ml-dev-forecasts-list" class="space-y-1 text-[11px] text-forest/80">
+              <div class="text-forest/55">Mengumpulkan data tren...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Memory Leak Suspects + 24h AI Anomaly History -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-forest/75">Memory Leak Suspects</span>
+              <span id="ml-leak-count-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">0</span>
+            </div>
+            <div id="ml-leaks-list" class="space-y-1.5 text-xs text-forest/70">
+              <div class="text-[11px] text-forest/55">Tidak ada proses dengan indikasi kebocoran memori (RAM stabil).</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-forest/75">Riwayat Anomali AI (24 Jam)</span>
+              <span id="ml-anom-count-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">0</span>
+            </div>
+            <div id="ml-anomalies-list" class="space-y-1.5 max-h-36 overflow-y-auto text-xs">
+              <div class="text-[11px] text-forest/55">Belum ada anomali sistem terdeteksi dalam 24 jam terakhir.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Selected Device Header & Time-Range Controls -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 id="mon-dev-title" class="text-base font-bold text-forest">—</h2>
+              <span id="mon-dev-health-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage text-forest">HEALTHY</span>
+              <span id="mon-live-dot-wrap" class="inline-flex items-center gap-1.5 text-[11px] text-forest/65">
+                <span class="h-2 w-2 rounded-full bg-olive animate-pulse"></span>
+                <span id="mon-last-sync">Syncing...</span>
+              </span>
+            </div>
+            <p id="mon-dev-subtitle" class="text-xs text-forest/70 font-mono">—</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 bg-canvas border border-sage p-1 rounded-xl">
+            <button id="mon-range-live" onclick="setMonitorRange('live')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">Live (5m)</button>
+            <button id="mon-range-1h" onclick="setMonitorRange('1h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">1 Jam</button>
+            <button id="mon-range-6h" onclick="setMonitorRange('6h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition">6 Jam</button>
+            <button id="mon-range-24h" onclick="setMonitorRange('24h')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-olive text-white shadow-sm transition">24 Jam</button>
+          </div>
+        </div>
+
+        <!-- 5 KPI Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <!-- CPU -->
+          <div id="mon-kpi-cpu-card" class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>CPU</span>
+              <span id="mon-kpi-cpu-cores" class="font-mono text-[10px]">—</span>
+            </div>
+            <div id="mon-kpi-cpu-val" class="text-2xl font-bold font-mono text-forest">0.0%</div>
+            <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+              <div id="mon-kpi-cpu-bar" class="h-full bg-olive rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="mon-kpi-cpu-sub" class="text-[10px] text-forest/65 font-mono truncate">—</div>
+          </div>
+
+          <!-- RAM -->
+          <div id="mon-kpi-ram-card" class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>RAM</span>
+              <span id="mon-kpi-swap-pct" class="font-mono text-[10px]">Swap —</span>
+            </div>
+            <div id="mon-kpi-ram-val" class="text-2xl font-bold font-mono text-forest">0.0%</div>
+            <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+              <div id="mon-kpi-ram-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="mon-kpi-ram-sub" class="text-[10px] text-forest/65 font-mono truncate">— / —</div>
+          </div>
+
+          <!-- ROM / Storage -->
+          <div id="mon-kpi-disk-card" class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>ROM / Storage</span>
+              <span id="mon-kpi-disk-count" class="font-mono text-[10px]">—</span>
+            </div>
+            <div id="mon-kpi-disk-val" class="text-2xl font-bold font-mono text-forest">0.0%</div>
+            <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+              <div id="mon-kpi-disk-bar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="mon-kpi-disk-sub" class="text-[10px] text-forest/65 font-mono truncate">I/O: —</div>
+          </div>
+
+          <!-- Network -->
+          <div class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>Network I/O</span>
+              <span id="mon-kpi-net-ifaces" class="font-mono text-[10px]">—</span>
+            </div>
+            <div class="space-y-0.5">
+              <div class="text-sm font-bold font-mono text-olive">↓ <span id="mon-kpi-net-rx">0 B/s</span></div>
+              <div class="text-sm font-bold font-mono text-sky-700">↑ <span id="mon-kpi-net-tx">0 B/s</span></div>
+            </div>
+            <div id="mon-kpi-net-sub" class="text-[10px] text-forest/65 font-mono truncate">Total: —</div>
+          </div>
+
+          <!-- Battery & Temperature -->
+          <div id="mon-kpi-batt-card" class="rounded-xl bg-canvas border border-sage p-3.5 space-y-2 col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-forest/70">
+              <span>Baterai &amp; Suhu</span>
+              <span id="mon-kpi-temp-pill" class="font-mono text-[10px]">—</span>
+            </div>
+            <div id="mon-kpi-batt-val" class="text-2xl font-bold font-mono text-forest">—</div>
+            <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+              <div id="mon-kpi-batt-bar" class="h-full bg-olive rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="mon-kpi-batt-sub" class="text-[10px] text-forest/65 font-mono truncate">—</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Time-Series Charts (24h / 6h / 1h / Live) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Chart 1: CPU & RAM % -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-forest">CPU &amp; RAM Usage (%)</h3>
+              <p id="mon-chart-cpuram-meta" class="text-[11px] text-forest/60">Rentang 24 jam terakhir</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#40916C]"></span>CPU</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#0284C7]"></span>RAM</span>
+              <span class="inline-flex items-center gap-1.5 text-forest/75"><span class="h-2.5 w-2.5 rounded-full bg-[#9333EA]"></span>Swap</span>
+            </div>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="mon-chart-cpuram" class="w-full h-full block"></canvas>
+            <div id="mon-tooltip-cpuram" class="hidden pointer-events-none absolute z-20 rounded-xl bg-forest/95 text-white px-3 py-2 text-[11px] font-mono shadow-lg whitespace-nowrap"></div>
+          </div>
+        </section>
+
+        <!-- Chart 2: Network Traffic (RX / TX) -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-forest">Network Throughput (RX / TX)</h3>
+              <p id="mon-chart-net-meta" class="text-[11px] text-forest/60">Download vs Upload speed</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#16A34A]"></span>Download (RX)</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#0EA5E9]"></span>Upload (TX)</span>
+            </div>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="mon-chart-net" class="w-full h-full block"></canvas>
+            <div id="mon-tooltip-net" class="hidden pointer-events-none absolute z-20 rounded-xl bg-forest/95 text-white px-3 py-2 text-[11px] font-mono shadow-lg whitespace-nowrap"></div>
+          </div>
+        </section>
+
+        <!-- Chart 3: Disk I/O (Read / Write) -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-forest">Disk I/O Activity (Read / Write)</h3>
+              <p id="mon-chart-diskio-meta" class="text-[11px] text-forest/60">Kecepatan baca &amp; tulis storage</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#0D9488]"></span>Read</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#EA580C]"></span>Write</span>
+            </div>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="mon-chart-diskio" class="w-full h-full block"></canvas>
+            <div id="mon-tooltip-diskio" class="hidden pointer-events-none absolute z-20 rounded-xl bg-forest/95 text-white px-3 py-2 text-[11px] font-mono shadow-lg whitespace-nowrap"></div>
+          </div>
+        </section>
+
+        <!-- Chart 4: Battery (%) & Temperature (°C) -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-forest">Baterai (%) &amp; Suhu (°C)</h3>
+              <p id="mon-chart-batt-meta" class="text-[11px] text-forest/60">Tren daya baterai laptop &amp; suhu maksimal</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#15803D]"></span>Baterai (%)</span>
+              <span class="inline-flex items-center gap-1.5 text-forest"><span class="h-2.5 w-2.5 rounded-full bg-[#DC2626]"></span>Suhu (°C)</span>
+            </div>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="mon-chart-batt" class="w-full h-full block"></canvas>
+            <div id="mon-tooltip-batt" class="hidden pointer-events-none absolute z-20 rounded-xl bg-forest/95 text-white px-3 py-2 text-[11px] font-mono shadow-lg whitespace-nowrap"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ROM / Storage Drives & Laptop Battery Detail -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Storage / ROM per Drive (2 cols) -->
+        <section class="lg:col-span-2 rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-forest">ROM / Storage Drives</h3>
+              <p class="text-[11px] text-forest/65">Kapasitas terpakai &amp; sisa ruang pada setiap partisi / drive</p>
+            </div>
+            <span id="mon-disks-total-summary" class="text-xs font-mono text-forest/75">—</span>
+          </div>
+          <div id="mon-disks-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="text-xs text-forest/55">Memuat daftar storage...</div>
+          </div>
+        </section>
+
+        <!-- Laptop Battery & Power Details (1 col) -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-forest">Baterai &amp; Daya</h3>
+              <p class="text-[11px] text-forest/65">Status pengisian &amp; kesehatan baterai</p>
+            </div>
+            <span id="mon-batt-state-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">—</span>
+          </div>
+          <div id="mon-batt-detail" class="space-y-3 text-xs">
+            <div class="text-forest/55">Memuat info baterai...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- CPU Per-Core Breakdown + Sensors & System Details -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- CPU Per-Core Bars -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-forest">CPU Per-Core Load</h3>
+              <p id="mon-cpu-model-label" class="text-[11px] text-forest/65 truncate max-w-md">—</p>
+            </div>
+            <span id="mon-cpu-freq-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-canvas border border-sage text-forest">— MHz</span>
+          </div>
+          <div id="mon-percore-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="text-xs text-forest/55">Memuat data core CPU...</div>
+          </div>
+        </section>
+
+        <!-- Thermal Sensors & System Info -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Info Sistem &amp; Sensor Suhu</h3>
+            <p class="text-[11px] text-forest/65">Detail OS, uptime, load average &amp; pembacaan sensor hardware</p>
+          </div>
+          <div id="mon-sysinfo-grid" class="grid grid-cols-2 gap-2.5 text-xs"></div>
+          <div class="border-t border-sage pt-3 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-forest/70">Sensor Suhu</div>
+            <div id="mon-sensors-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Network Interfaces + Top Processes -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Top Processes -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-forest">Top Processes</h3>
+              <p class="text-[11px] text-forest/65">Proses dengan konsumsi resource terbesar</p>
+            </div>
+            <div class="flex items-center gap-1 bg-canvas border border-sage p-0.5 rounded-lg text-[11px]">
+              <button id="mon-proc-sort-cpu" onclick="setMonitorProcSort('cpu')" class="px-2.5 py-1 rounded-md font-semibold bg-olive text-white">By CPU</button>
+              <button id="mon-proc-sort-ram" onclick="setMonitorProcSort('ram')" class="px-2.5 py-1 rounded-md font-semibold text-forest/75 hover:bg-sage/60">By RAM</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-sage">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-canvas text-[10px] uppercase tracking-wider text-forest/65 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">Process</th>
+                  <th class="px-3 py-2 text-right">PID</th>
+                  <th class="px-3 py-2 text-right">CPU</th>
+                  <th class="px-3 py-2 text-right">RAM</th>
+                  <th class="px-3 py-2 text-right">Disk I/O</th>
+                </tr>
+              </thead>
+              <tbody id="mon-procs-tbody" class="divide-y divide-sage/50">
+                <tr><td colspan="5" class="px-3 py-5 text-center text-forest/50">Memuat proses...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Network Interfaces -->
+        <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Network Interfaces</h3>
+            <p class="text-[11px] text-forest/65">Traffic real-time &amp; total data per adapter jaringan</p>
+          </div>
+          <div class="overflow-x-auto max-h-72 overflow-y-auto rounded-xl border border-sage">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-canvas text-[10px] uppercase tracking-wider text-forest/65 sticky top-0">
+                <tr>
+                  <th class="px-3 py-2">Interface</th>
+                  <th class="px-3 py-2 text-right">RX / s</th>
+                  <th class="px-3 py-2 text-right">TX / s</th>
+                  <th class="px-3 py-2 text-right">Total RX / TX</th>
+                </tr>
+              </thead>
+              <tbody id="mon-net-tbody" class="divide-y divide-sage/50">
+                <tr><td colspan="4" class="px-3 py-5 text-center text-forest/50">Memuat interface jaringan...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Threshold Configuration & 24h Alert History -->
+      <section class="rounded-2xl bg-white border border-sage p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-forest">Peringatan Batas Wajar &amp; Riwayat Alert (24 Jam)</h3>
+            <p class="text-[11px] text-forest/65">Atur ambang batas Warning / Critical untuk CPU, RAM, ROM, Suhu, dan Baterai laptop</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleThresholdSettings()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-canvas hover:bg-sage/60 border border-sage text-forest transition">
+              ⚙ Atur Batas Wajar
+            </button>
+            <button onclick="clearMonitorAlertHistory()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 transition">
+              Bersihkan Riwayat
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Threshold Editor -->
+        <div id="mon-threshold-panel" class="hidden rounded-xl bg-canvas border border-mint/70 p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div class="rounded-xl bg-white border border-sage p-3 space-y-2">
+              <div class="font-bold text-forest">CPU (%)</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-amber-700">Warn</label>
+                <input id="th-cpu-warn" type="number" min="10" max="99" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-red-700">Crit</label>
+                <input id="th-cpu-crit" type="number" min="10" max="100" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-white border border-sage p-3 space-y-2">
+              <div class="font-bold text-forest">RAM (%)</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-amber-700">Warn</label>
+                <input id="th-ram-warn" type="number" min="10" max="99" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-red-700">Crit</label>
+                <input id="th-ram-crit" type="number" min="10" max="100" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-white border border-sage p-3 space-y-2">
+              <div class="font-bold text-forest">ROM / Disk (%)</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-amber-700">Warn</label>
+                <input id="th-disk-warn" type="number" min="10" max="99" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-red-700">Crit</label>
+                <input id="th-disk-crit" type="number" min="10" max="100" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-white border border-sage p-3 space-y-2">
+              <div class="font-bold text-forest">Suhu (°C)</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-amber-700">Warn</label>
+                <input id="th-temp-warn" type="number" min="40" max="110" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-red-700">Crit</label>
+                <input id="th-temp-crit" type="number" min="40" max="120" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-white border border-sage p-3 space-y-2">
+              <div class="font-bold text-forest">Baterai Rendah (%)</div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-amber-700">Warn ≤</label>
+                <input id="th-batt-warn" type="number" min="5" max="80" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-red-700">Crit ≤</label>
+                <input id="th-batt-crit" type="number" min="2" max="50" class="w-20 rounded-lg border border-sage px-2 py-1 text-right font-mono" />
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button onclick="toggleThresholdSettings(false)" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-forest/70 hover:bg-sage/50">Batal</button>
+            <button onclick="saveMonitorThresholds()" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-olive hover:bg-forest text-white transition">Simpan Batas Wajar</button>
+          </div>
+        </div>
+
+        <!-- 24h Alerts History Table -->
+        <div class="overflow-x-auto max-h-64 overflow-y-auto rounded-xl border border-sage">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-canvas text-[10px] uppercase tracking-wider text-forest/65 sticky top-0">
+              <tr>
+                <th class="px-3 py-2">Waktu</th>
+                <th class="px-3 py-2">Level</th>
+                <th class="px-3 py-2">Metrik</th>
+                <th class="px-3 py-2 text-right">Nilai / Batas</th>
+                <th class="px-3 py-2">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody id="mon-alerts-tbody" class="divide-y divide-sage/50">
+              <tr><td colspan="5" class="px-3 py-5 text-center text-forest/50">Belum ada peringatan dalam 24 jam terakhir.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </main>
 
   <!-- Clean Detail Modal -->
@@ -1233,6 +1869,16 @@
     let restoreTabInitialized = false;
     let scheduleTabInitialized = false;
     let securityTabInitialized = false;
+    let monitorTabInitialized = false;
+    let activeMainTab = 'backup';
+    let selectedMonitorDeviceId = 'local';
+    let monitorRange = '24h';
+    let monitorProcSort = 'cpu';
+    let monitorLatestSnapshot = null;
+    let monitorHistoryCache = [];
+    let monitorFleetCache = [];
+    let monitorThresholdsDirty = false;
+    let monitorChartsState = {};
     let edrEventsCache = [];
     let edrVulnCategory = 'ALL';
     let edrWasScanning = false;
@@ -1295,17 +1941,20 @@
     }
 
     function switchMainTab(tab) {
+      activeMainTab = tab;
       const views = {
         backup: document.getElementById('view-backup'),
         restore: document.getElementById('view-restore'),
         schedule: document.getElementById('view-schedule'),
         security: document.getElementById('view-security'),
+        monitor: document.getElementById('view-monitor'),
       };
       const btns = {
         backup: document.getElementById('nav-tab-backup'),
         restore: document.getElementById('nav-tab-restore'),
         schedule: document.getElementById('nav-tab-schedule'),
         security: document.getElementById('nav-tab-security'),
+        monitor: document.getElementById('nav-tab-monitor'),
       };
       const activeCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition bg-olive text-white shadow-sm';
       const inactiveCls = 'inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold transition text-forest/75 hover:text-forest hover:bg-sage/50';
@@ -1329,9 +1978,17 @@
         loadDownloadInfo();
         checkAppUpdate(false);
       }
+      if (tab === 'schedule') {
+        loadMlBackupRecommendations();
+      }
       if (tab === 'security') {
         securityTabInitialized = true;
         refreshAllEdr();
+        loadMlSecurityVerdicts();
+      }
+      if (tab === 'monitor') {
+        monitorTabInitialized = true;
+        refreshMonitorAll(true);
       }
     }
 
@@ -2759,14 +3416,1460 @@
       loadEdrVulns();
     }
 
+    // =========================================================================
+    // DEVICE MONITOR (MULTI-DEVICE FLEET, 24H INTERACTIVE CHARTS & ALERTS)
+    // =========================================================================
+
+    function formatSpeed(bps) {
+      if (!bps || bps <= 0) return '0 B/s';
+      const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+      const idx = Math.min(Math.floor(Math.log(bps) / Math.log(1024)), units.length - 1);
+      return `${(bps / Math.pow(1024, idx)).toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+    }
+
+    function formatUptimeLong(secs) {
+      if (!secs || secs <= 0) return '0m';
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    function formatShortTime(iso, showDate) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      if (showDate) {
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      }
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function monitorMetricColor(val, warn, crit) {
+      if (val >= crit) return { bar: 'bg-red-600', text: 'text-red-700', card: 'border-red-300 bg-red-50/50' };
+      if (val >= warn) return { bar: 'bg-amber-500', text: 'text-amber-700', card: 'border-amber-300 bg-amber-50/50' };
+      return { bar: 'bg-olive', text: 'text-forest', card: 'border-sage bg-canvas' };
+    }
+
+    function toggleAddDeviceForm(force) {
+      const el = document.getElementById('mon-add-device-panel');
+      if (!el) return;
+      if (typeof force === 'boolean') {
+        el.classList.toggle('hidden', !force);
+      } else {
+        el.classList.toggle('hidden');
+      }
+    }
+
+    function toggleThresholdSettings(force) {
+      const el = document.getElementById('mon-threshold-panel');
+      if (!el) return;
+      const show = typeof force === 'boolean' ? force : el.classList.contains('hidden');
+      el.classList.toggle('hidden', !show);
+      if (show && monitorLatestSnapshot?.thresholds) {
+        populateThresholdInputs(monitorLatestSnapshot.thresholds);
+      }
+    }
+
+    function populateThresholdInputs(th) {
+      if (!th) return;
+      const set = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = Math.round(Number(val) * 10) / 10;
+      };
+      set('th-cpu-warn', th.cpu_warn_pct);
+      set('th-cpu-crit', th.cpu_crit_pct);
+      set('th-ram-warn', th.ram_warn_pct);
+      set('th-ram-crit', th.ram_crit_pct);
+      set('th-disk-warn', th.disk_warn_pct);
+      set('th-disk-crit', th.disk_crit_pct);
+      set('th-temp-warn', th.temp_warn_c);
+      set('th-temp-crit', th.temp_crit_c);
+      set('th-batt-warn', th.battery_low_warn_pct);
+      set('th-batt-crit', th.battery_low_crit_pct);
+    }
+
+    async function submitAddRemoteDevice() {
+      const name = (document.getElementById('mon-new-dev-name')?.value || '').trim();
+      const base_url = (document.getElementById('mon-new-dev-url')?.value || '').trim();
+      const notes = (document.getElementById('mon-new-dev-notes')?.value || '').trim();
+      if (!name || !base_url) {
+        showToast('Nama device dan URL agent wajib diisi.', 'warning');
+        return;
+      }
+      try {
+        const res = await fetch('/api/monitor/devices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, base_url, notes }),
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Remote device berhasil ditambahkan.', 'success');
+          document.getElementById('mon-new-dev-name').value = '';
+          document.getElementById('mon-new-dev-url').value = '';
+          document.getElementById('mon-new-dev-notes').value = '';
+          toggleAddDeviceForm(false);
+          await loadMonitorDevices();
+        } else {
+          showToast(payload.error || 'Gagal menambahkan device.', 'error');
+        }
+      } catch {
+        showToast('Gagal menghubungi agent lokal.', 'error');
+      }
+    }
+
+    async function deleteRemoteDevice(event, deviceId, deviceName) {
+      event.stopPropagation();
+      if (!confirm(`Hapus "${deviceName}" dari daftar Device Monitor?`)) return;
+      try {
+        const res = await fetch(`/api/monitor/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(payload.message || 'Device dihapus.', 'success');
+          if (selectedMonitorDeviceId === String(deviceId)) {
+            selectedMonitorDeviceId = 'local';
+          }
+          await refreshMonitorAll(true);
+        } else {
+          showToast(payload.error || 'Gagal menghapus device.', 'error');
+        }
+      } catch {
+        showToast('Network error saat menghapus device.', 'error');
+      }
+    }
+
+    function selectMonitorDevice(deviceId) {
+      selectedMonitorDeviceId = String(deviceId);
+      renderMonitorDevicesGrid(monitorFleetCache);
+      refreshSelectedDeviceData(true);
+    }
+
+    function setMonitorRange(range) {
+      monitorRange = range;
+      ['live', '1h', '6h', '24h'].forEach(r => {
+        const btn = document.getElementById(`mon-range-${r}`);
+        if (!btn) return;
+        btn.className = r === range
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-olive text-white shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-forest/75 hover:bg-sage/60 transition';
+      });
+      loadMonitorHistory();
+    }
+
+    function setMonitorProcSort(mode) {
+      monitorProcSort = mode;
+      const cpuBtn = document.getElementById('mon-proc-sort-cpu');
+      const ramBtn = document.getElementById('mon-proc-sort-ram');
+      if (cpuBtn && ramBtn) {
+        cpuBtn.className = mode === 'cpu'
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-olive text-white'
+          : 'px-2.5 py-1 rounded-md font-semibold text-forest/75 hover:bg-sage/60';
+        ramBtn.className = mode === 'ram'
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-olive text-white'
+          : 'px-2.5 py-1 rounded-md font-semibold text-forest/75 hover:bg-sage/60';
+      }
+      if (monitorLatestSnapshot) {
+        renderMonitorProcesses(monitorLatestSnapshot.top_processes || []);
+      }
+    }
+
+    async function loadMonitorDevices() {
+      try {
+        const res = await fetch('/api/monitor/devices', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const devices = Array.isArray(data.devices) ? data.devices : [];
+        monitorFleetCache = devices;
+
+        // Update nav badge even when user is on another tab!
+        const badge = document.getElementById('nav-monitor-badge');
+        const totalAlerts = Number(data.total_active_alerts || 0);
+        const totalCrit = Number(data.total_critical_alerts || 0);
+        if (badge) {
+          if (totalAlerts > 0) {
+            badge.textContent = String(totalAlerts);
+            badge.className = totalCrit > 0
+              ? 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white'
+              : 'px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white';
+          } else {
+            badge.className = 'hidden';
+          }
+        }
+
+        const countEl = document.getElementById('mon-fleet-count');
+        if (countEl) {
+          const onlineCount = devices.filter(d => d.online).length;
+          countEl.textContent = `${onlineCount}/${devices.length} Online`;
+        }
+
+        if (activeMainTab === 'monitor') {
+          renderMonitorDevicesGrid(devices);
+        }
+      } catch {}
+    }
+
+    function renderMonitorDevicesGrid(devices) {
+      const grid = document.getElementById('mon-devices-grid');
+      if (!grid) return;
+      if (!devices || devices.length === 0) {
+        grid.innerHTML = `<div class="rounded-xl border border-sage bg-canvas p-4 text-xs text-forest/60">Belum ada device terdeteksi.</div>`;
+        return;
+      }
+
+      grid.innerHTML = devices.map(d => {
+        const selected = String(d.device_id) === String(selectedMonitorDeviceId);
+        const borderCls = selected
+          ? 'border-2 border-olive bg-sage/35 shadow-sm'
+          : 'border border-sage bg-canvas hover:bg-sage/20';
+
+        let healthPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">HEALTHY</span>`;
+        if (!d.online) {
+          healthPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">OFFLINE</span>`;
+        } else if (d.health_status === 'CRITICAL') {
+          healthPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">CRITICAL (${d.active_alert_count})</span>`;
+        } else if (d.health_status === 'WARNING') {
+          healthPill = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">WARNING (${d.active_alert_count})</span>`;
+        }
+
+        const battStr = d.battery_present && d.battery_pct !== null && d.battery_pct !== undefined
+          ? `${Math.round(d.battery_pct)}%`
+          : 'AC';
+
+        return `
+          <div onclick="selectMonitorDevice('${escapeHtml(d.device_id)}')" class="cursor-pointer rounded-xl p-3.5 transition ${borderCls} space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full ${d.online ? 'bg-olive' : 'bg-red-400'} shrink-0"></span>
+                  <span class="text-xs font-bold text-forest truncate" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</span>
+                </div>
+                <div class="text-[10px] text-forest/60 font-mono truncate mt-0.5">
+                  ${escapeHtml(d.is_local ? `${d.os_name} · Local` : (d.base_url || d.notes || 'Remote'))}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${healthPill}
+                ${!d.is_local ? `<button onclick="deleteRemoteDevice(event, '${escapeHtml(d.device_id)}', '${escapeHtml(d.name)}')" title="Hapus device" class="ml-1 px-1.5 py-0.5 rounded text-[11px] text-forest/50 hover:text-red-700 hover:bg-red-100">✕</button>` : ''}
+              </div>
+            </div>
+            ${d.online ? `
+              <div class="grid grid-cols-4 gap-1.5 text-center font-mono text-[10px]">
+                <div class="rounded-lg bg-white/80 border border-sage/70 py-1 px-1">
+                  <div class="text-forest/55">CPU</div>
+                  <div class="font-bold text-forest">${Number(d.cpu_pct || 0).toFixed(0)}%</div>
+                </div>
+                <div class="rounded-lg bg-white/80 border border-sage/70 py-1 px-1">
+                  <div class="text-forest/55">RAM</div>
+                  <div class="font-bold text-forest">${Number(d.ram_pct || 0).toFixed(0)}%</div>
+                </div>
+                <div class="rounded-lg bg-white/80 border border-sage/70 py-1 px-1">
+                  <div class="text-forest/55">ROM</div>
+                  <div class="font-bold text-forest">${Number(d.disk_max_pct || 0).toFixed(0)}%</div>
+                </div>
+                <div class="rounded-lg bg-white/80 border border-sage/70 py-1 px-1">
+                  <div class="text-forest/55">Batt</div>
+                  <div class="font-bold text-forest">${escapeHtml(battStr)}</div>
+                </div>
+              </div>
+            ` : `
+              <div class="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 truncate" title="${escapeHtml(d.error || 'Offline')}">
+                ${escapeHtml(d.error || 'Tidak dapat terhubung ke agent remote')}
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadMonitorSnapshot() {
+      try {
+        const res = await fetch(`/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/snapshot`, { cache: 'no-store' });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          const titleEl = document.getElementById('mon-dev-title');
+          if (titleEl) titleEl.textContent = 'Device Offline / Tidak Terjangkau';
+          const subEl = document.getElementById('mon-dev-subtitle');
+          if (subEl) subEl.textContent = err.error || `HTTP ${res.status}`;
+          return;
+        }
+        const snap = await res.json();
+        monitorLatestSnapshot = snap;
+        renderMonitorSnapshot(snap);
+
+        // Append live point smoothly when in 'live' range
+        if (monitorRange === 'live' && Array.isArray(monitorHistoryCache)) {
+          const lastEpoch = monitorHistoryCache.length > 0 ? monitorHistoryCache[monitorHistoryCache.length - 1].ts_epoch : 0;
+          if (snap.ts_epoch > lastEpoch) {
+            const diskMax = (snap.disks || []).reduce((m, d) => Math.max(m, Number(d.usage_pct || 0)), 0);
+            monitorHistoryCache.push({
+              timestamp: snap.timestamp,
+              ts_epoch: snap.ts_epoch,
+              cpu_pct: snap.cpu?.total_usage_pct || 0,
+              ram_pct: snap.memory?.usage_pct || 0,
+              ram_used_bytes: snap.memory?.used_bytes || 0,
+              ram_total_bytes: snap.memory?.total_bytes || 0,
+              swap_pct: snap.memory?.swap_usage_pct || 0,
+              disk_max_pct: diskMax,
+              disk_read_bps: snap.disk_io?.read_bps || 0,
+              disk_write_bps: snap.disk_io?.write_bps || 0,
+              net_rx_bps: snap.network?.rx_bps || 0,
+              net_tx_bps: snap.network?.tx_bps || 0,
+              max_temp_c: snap.max_temp_c ?? null,
+              battery_pct: snap.battery?.present ? (snap.battery?.charge_pct ?? null) : null,
+              battery_charging: snap.battery?.present ? (snap.battery?.ac_plugged ?? null) : null,
+            });
+            const cutoff = snap.ts_epoch - 300;
+            monitorHistoryCache = monitorHistoryCache.filter(p => p.ts_epoch >= cutoff);
+            renderAllMonitorCharts();
+          }
+        }
+      } catch {}
+    }
+
+    async function loadMonitorHistory() {
+      try {
+        const res = await fetch(
+          `/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/history?range=${encodeURIComponent(monitorRange)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        monitorHistoryCache = Array.isArray(data.points) ? data.points : [];
+        renderAllMonitorCharts();
+      } catch {}
+    }
+
+    async function loadMonitorAlerts() {
+      try {
+        const res = await fetch(
+          `/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/alerts?hours=24&limit=120`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        renderMonitorAlertsHistory(Array.isArray(data.history) ? data.history : []);
+      } catch {}
+    }
+
+    async function saveMonitorThresholds() {
+      const num = (id, fallback) => {
+        const v = parseFloat(document.getElementById(id)?.value);
+        return isNaN(v) ? fallback : v;
+      };
+      const payload = {
+        cpu_warn_pct: num('th-cpu-warn', 80),
+        cpu_crit_pct: num('th-cpu-crit', 95),
+        ram_warn_pct: num('th-ram-warn', 80),
+        ram_crit_pct: num('th-ram-crit', 92),
+        disk_warn_pct: num('th-disk-warn', 85),
+        disk_crit_pct: num('th-disk-crit', 95),
+        temp_warn_c: num('th-temp-warn', 80),
+        temp_crit_c: num('th-temp-crit', 92),
+        battery_low_warn_pct: num('th-batt-warn', 20),
+        battery_low_crit_pct: num('th-batt-crit', 10),
+      };
+      try {
+        const res = await fetch(`/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/thresholds`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Batas peringatan berhasil disimpan.', 'success');
+          toggleThresholdSettings(false);
+          await refreshMonitorAll(true);
+        } else {
+          showToast(data.error || 'Gagal menyimpan batas peringatan.', 'error');
+        }
+      } catch {
+        showToast('Network error saat menyimpan thresholds.', 'error');
+      }
+    }
+
+    async function clearMonitorAlertHistory() {
+      if (!confirm('Hapus semua riwayat peringatan device ini?')) return;
+      try {
+        const res = await fetch(`/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/alerts`, {
+          method: 'DELETE',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Riwayat peringatan dibersihkan.', 'success');
+          loadMonitorAlerts();
+        } else {
+          showToast(data.error || 'Gagal membersihkan riwayat.', 'error');
+        }
+      } catch {
+        showToast('Network error membersihkan riwayat.', 'error');
+      }
+    }
+
+    function renderMonitorSnapshot(snap) {
+      const th = snap.thresholds || {
+        cpu_warn_pct: 80, cpu_crit_pct: 95,
+        ram_warn_pct: 80, ram_crit_pct: 92,
+        disk_warn_pct: 85, disk_crit_pct: 95,
+        temp_warn_c: 80, temp_crit_c: 92,
+        battery_low_warn_pct: 20, battery_low_crit_pct: 10,
+      };
+
+      // Active Alerts Banner
+      const alertsBox = document.getElementById('mon-active-alerts-box');
+      const alerts = Array.isArray(snap.active_alerts) ? snap.active_alerts : [];
+      if (alertsBox) {
+        if (alerts.length === 0) {
+          alertsBox.classList.add('hidden');
+        } else {
+          const hasCrit = alerts.some(a => a.severity === 'CRITICAL');
+          alertsBox.className = hasCrit
+            ? 'rounded-2xl border border-red-300 bg-red-50 p-4 shadow-sm space-y-2'
+            : 'rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm space-y-2';
+          alertsBox.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs font-bold ${hasCrit ? 'text-red-900' : 'text-amber-900'}">
+                <span>⚠ ${alerts.length} Peringatan Batas Wajar Aktif</span>
+              </div>
+              <span class="text-[11px] font-mono ${hasCrit ? 'text-red-700' : 'text-amber-800'}">${escapeHtml(snap.system?.hostname || '')}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${alerts.map(a => {
+                const isCrit = a.severity === 'CRITICAL';
+                return `
+                  <div class="rounded-xl px-3 py-2 text-xs flex items-start gap-2 ${isCrit ? 'bg-red-100/90 border border-red-300 text-red-900' : 'bg-amber-100/80 border border-amber-300 text-amber-900'}">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${isCrit ? 'bg-red-600 text-white' : 'bg-amber-600 text-white'}">${escapeHtml(a.severity)}</span>
+                    <span class="leading-snug">${escapeHtml(a.message)}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+      }
+
+      // Header Info
+      const devCard = monitorFleetCache.find(d => String(d.device_id) === String(selectedMonitorDeviceId));
+      const titleText = devCard ? devCard.name : (snap.system?.hostname || 'Device');
+      document.getElementById('mon-dev-title').textContent = titleText;
+      document.getElementById('mon-dev-subtitle').textContent =
+        `${snap.system?.os_version || snap.system?.os_name || '—'} · ${snap.system?.arch || '—'} · Uptime ${formatUptimeLong(snap.system?.uptime_secs)} · ${snap.system?.process_count || 0} proses`;
+      document.getElementById('mon-last-sync').textContent = `Update ${formatShortTime(snap.timestamp, false)}`;
+
+      const healthPill = document.getElementById('mon-dev-health-pill');
+      if (healthPill) {
+        if (snap.health_status === 'CRITICAL') {
+          healthPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-600 text-white';
+          healthPill.textContent = 'CRITICAL';
+        } else if (snap.health_status === 'WARNING') {
+          healthPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white';
+          healthPill.textContent = 'WARNING';
+        } else {
+          healthPill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sage text-forest';
+          healthPill.textContent = 'HEALTHY';
+        }
+      }
+
+      // KPI 1: CPU
+      const cpuPct = Number(snap.cpu?.total_usage_pct || 0);
+      const cpuStyle = monitorMetricColor(cpuPct, th.cpu_warn_pct, th.cpu_crit_pct);
+      document.getElementById('mon-kpi-cpu-card').className = `rounded-xl border p-3.5 space-y-2 ${cpuStyle.card}`;
+      document.getElementById('mon-kpi-cpu-val').className = `text-2xl font-bold font-mono ${cpuStyle.text}`;
+      document.getElementById('mon-kpi-cpu-val').textContent = `${cpuPct.toFixed(1)}%`;
+      document.getElementById('mon-kpi-cpu-bar').className = `h-full rounded-full transition-all duration-300 ${cpuStyle.bar}`;
+      document.getElementById('mon-kpi-cpu-bar').style.width = `${Math.min(100, cpuPct)}%`;
+      document.getElementById('mon-kpi-cpu-cores').textContent = `${snap.cpu?.physical_cores || 0}C / ${snap.cpu?.logical_cores || 0}T`;
+      document.getElementById('mon-kpi-cpu-sub').textContent = snap.cpu?.brand || '—';
+
+      // KPI 2: RAM
+      const ramPct = Number(snap.memory?.usage_pct || 0);
+      const ramStyle = monitorMetricColor(ramPct, th.ram_warn_pct, th.ram_crit_pct);
+      document.getElementById('mon-kpi-ram-card').className = `rounded-xl border p-3.5 space-y-2 ${ramStyle.card}`;
+      document.getElementById('mon-kpi-ram-val').className = `text-2xl font-bold font-mono ${ramStyle.text}`;
+      document.getElementById('mon-kpi-ram-val').textContent = `${ramPct.toFixed(1)}%`;
+      document.getElementById('mon-kpi-ram-bar').className = `h-full rounded-full transition-all duration-300 ${ramPct >= th.ram_warn_pct ? ramStyle.bar : 'bg-sky-600'}`;
+      document.getElementById('mon-kpi-ram-bar').style.width = `${Math.min(100, ramPct)}%`;
+      document.getElementById('mon-kpi-swap-pct').textContent = `Swap ${Number(snap.memory?.swap_usage_pct || 0).toFixed(0)}%`;
+      document.getElementById('mon-kpi-ram-sub').textContent = `${formatBytes(snap.memory?.used_bytes)} / ${formatBytes(snap.memory?.total_bytes)}`;
+
+      // KPI 3: Disk / ROM
+      const disks = Array.isArray(snap.disks) ? snap.disks : [];
+      const maxDisk = disks.reduce((acc, d) => (!acc || d.usage_pct > acc.usage_pct ? d : acc), null);
+      const maxDiskPct = maxDisk ? Number(maxDisk.usage_pct || 0) : 0;
+      const diskStyle = monitorMetricColor(maxDiskPct, th.disk_warn_pct, th.disk_crit_pct);
+      document.getElementById('mon-kpi-disk-card').className = `rounded-xl border p-3.5 space-y-2 ${diskStyle.card}`;
+      document.getElementById('mon-kpi-disk-val').className = `text-2xl font-bold font-mono ${diskStyle.text}`;
+      document.getElementById('mon-kpi-disk-val').textContent = `${maxDiskPct.toFixed(1)}%`;
+      document.getElementById('mon-kpi-disk-bar').className = `h-full rounded-full transition-all duration-300 ${maxDiskPct >= th.disk_warn_pct ? diskStyle.bar : 'bg-teal-600'}`;
+      document.getElementById('mon-kpi-disk-bar').style.width = `${Math.min(100, maxDiskPct)}%`;
+      document.getElementById('mon-kpi-disk-count').textContent = maxDisk ? `Max ${maxDisk.mount_point}` : `${disks.length} Drives`;
+      document.getElementById('mon-kpi-disk-sub').textContent = `R ${formatSpeed(snap.disk_io?.read_bps)} · W ${formatSpeed(snap.disk_io?.write_bps)}`;
+
+      // KPI 4: Network
+      document.getElementById('mon-kpi-net-rx').textContent = formatSpeed(snap.network?.rx_bps);
+      document.getElementById('mon-kpi-net-tx').textContent = formatSpeed(snap.network?.tx_bps);
+      document.getElementById('mon-kpi-net-ifaces').textContent = `${(snap.network?.interfaces || []).length} NIC`;
+      document.getElementById('mon-kpi-net-sub').textContent = `↓${formatBytes(snap.network?.total_rx_bytes)} · ↑${formatBytes(snap.network?.total_tx_bytes)}`;
+
+      // KPI 5: Battery & Temp
+      const batt = snap.battery || {};
+      const battCard = document.getElementById('mon-kpi-batt-card');
+      const battVal = document.getElementById('mon-kpi-batt-val');
+      const battBar = document.getElementById('mon-kpi-batt-bar');
+      const battSub = document.getElementById('mon-kpi-batt-sub');
+      const tempPill = document.getElementById('mon-kpi-temp-pill');
+
+      if (snap.max_temp_c !== null && snap.max_temp_c !== undefined) {
+        tempPill.textContent = `${Number(snap.max_temp_c).toFixed(1)}°C`;
+        tempPill.className = snap.max_temp_c >= th.temp_crit_c
+          ? 'font-mono text-[10px] font-bold text-red-700'
+          : (snap.max_temp_c >= th.temp_warn_c ? 'font-mono text-[10px] font-bold text-amber-700' : 'font-mono text-[10px] text-forest/75');
+      } else {
+        tempPill.textContent = 'Temp N/A';
+        tempPill.className = 'font-mono text-[10px] text-forest/55';
+      }
+
+      if (batt.present && batt.charge_pct !== null && batt.charge_pct !== undefined) {
+        const bp = Number(batt.charge_pct);
+        const onBatt = batt.ac_plugged === false || (batt.state || '').toLowerCase() === 'discharging';
+        const isCrit = onBatt && bp <= th.battery_low_crit_pct;
+        const isWarn = onBatt && bp <= th.battery_low_warn_pct;
+        battCard.className = `rounded-xl border p-3.5 space-y-2 col-span-2 lg:col-span-1 ${isCrit ? 'border-red-300 bg-red-50/50' : (isWarn ? 'border-amber-300 bg-amber-50/50' : 'border-sage bg-canvas')}`;
+        battVal.className = `text-2xl font-bold font-mono ${isCrit ? 'text-red-700' : (isWarn ? 'text-amber-700' : 'text-forest')}`;
+        battVal.textContent = `${Math.round(bp)}%`;
+        battBar.className = `h-full rounded-full transition-all duration-300 ${isCrit ? 'bg-red-600' : (isWarn ? 'bg-amber-500' : 'bg-olive')}`;
+        battBar.style.width = `${Math.min(100, bp)}%`;
+        const remStr = batt.time_remaining_secs ? ` · ${formatUptimeLong(batt.time_remaining_secs)}` : '';
+        battSub.textContent = `${batt.state || '—'}${remStr}`;
+      } else {
+        battCard.className = 'rounded-xl border border-sage bg-canvas p-3.5 space-y-2 col-span-2 lg:col-span-1';
+        battVal.className = 'text-xl font-bold font-mono text-forest';
+        battVal.textContent = 'AC Power';
+        battBar.className = 'h-full rounded-full bg-mint transition-all duration-300';
+        battBar.style.width = '100%';
+        battSub.textContent = 'Desktop / Tanpa Baterai';
+      }
+
+      // Render detailed panels
+      renderMonitorDisks(disks, th);
+      renderMonitorBatteryDetail(batt);
+      renderMonitorPerCore(snap.cpu || {}, th);
+      renderMonitorSysInfoAndSensors(snap.system || {}, snap.sensors || [], th);
+      renderMonitorProcesses(snap.top_processes || []);
+      renderMonitorNetworkInterfaces(snap.network?.interfaces || []);
+    }
+
+    function renderMonitorDisks(disks, th) {
+      const container = document.getElementById('mon-disks-list');
+      const totalEl = document.getElementById('mon-disks-total-summary');
+      if (!container) return;
+      if (!disks.length) {
+        container.innerHTML = `<div class="text-xs text-forest/55">Tidak ada partisi disk terdeteksi.</div>`;
+        if (totalEl) totalEl.textContent = '—';
+        return;
+      }
+      const totUsed = disks.reduce((s, d) => s + Number(d.used_bytes || 0), 0);
+      const totCap = disks.reduce((s, d) => s + Number(d.total_bytes || 0), 0);
+      if (totalEl) totalEl.textContent = `Total ${formatBytes(totUsed)} / ${formatBytes(totCap)}`;
+
+      container.innerHTML = disks.map(d => {
+        const pct = Number(d.usage_pct || 0);
+        const st = monitorMetricColor(pct, th.disk_warn_pct, th.disk_crit_pct);
+        const radius = 22;
+        const circ = 2 * Math.PI * radius;
+        const offset = circ * (1 - Math.min(100, Math.max(0, pct)) / 100);
+        const strokeColor = pct >= th.disk_crit_pct ? '#DC2626' : (pct >= th.disk_warn_pct ? '#D97706' : '#40916C');
+        return `
+          <div class="rounded-xl border p-3.5 flex items-center gap-3.5 ${st.card}">
+            <div class="relative h-14 w-14 shrink-0">
+              <svg class="h-14 w-14 -rotate-90" viewBox="0 0 56 56">
+                <circle cx="28" cy="28" r="${radius}" fill="none" stroke="#D8F3DC" stroke-width="6"></circle>
+                <circle cx="28" cy="28" r="${radius}" fill="none" stroke="${strokeColor}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"></circle>
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center text-[11px] font-bold font-mono ${st.text}">${pct.toFixed(0)}%</div>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-forest truncate" title="${escapeHtml(d.name)}">${escapeHtml(d.mount_point)} <span class="font-normal text-forest/65">${d.name !== d.mount_point ? `(${escapeHtml(d.name)})` : ''}</span></span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white border border-sage text-forest/75 shrink-0">${escapeHtml(d.kind)} · ${escapeHtml(d.file_system || '—')}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+                <div class="h-full rounded-full ${pct >= th.disk_warn_pct ? st.bar : 'bg-olive'}" style="width: ${Math.min(100, pct)}%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] font-mono text-forest/70">
+                <span>Used: ${formatBytes(d.used_bytes)}</span>
+                <span>Free: ${formatBytes(d.available_bytes)}</span>
+                <span>Tot: ${formatBytes(d.total_bytes)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonitorBatteryDetail(batt) {
+      const box = document.getElementById('mon-batt-detail');
+      const pill = document.getElementById('mon-batt-state-pill');
+      if (!box || !pill) return;
+
+      pill.textContent = batt.state || 'Unknown';
+      if (!batt.present) {
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-canvas border border-sage text-forest/75';
+        box.innerHTML = `
+          <div class="rounded-xl bg-canvas border border-sage p-4 text-center space-y-1.5">
+            <div class="text-sm font-bold text-forest">Sumber Daya AC (Tanpa Baterai)</div>
+            <p class="text-[11px] text-forest/65">Perangkat ini terdeteksi sebagai PC Desktop / Server tanpa baterai internal.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const pct = Number(batt.charge_pct || 0);
+      const isCharging = batt.ac_plugged === true || (batt.state || '').toLowerCase() === 'charging';
+      pill.className = isCharging
+        ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest'
+        : (pct <= 20 ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white' : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900');
+
+      const healthStr = batt.health_pct !== null && batt.health_pct !== undefined
+        ? `${Number(batt.health_pct).toFixed(1)}%`
+        : '—';
+      const capStr = (batt.full_charge_capacity_mwh && batt.design_capacity_mwh)
+        ? `${batt.full_charge_capacity_mwh.toLocaleString('id-ID')} / ${batt.design_capacity_mwh.toLocaleString('id-ID')} mWh`
+        : '—';
+
+      box.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-2xl font-bold font-mono text-forest">${Math.round(pct)}%</span>
+            <span class="text-[11px] font-mono text-forest/70">
+              ${batt.ac_plugged === true ? '⚡ Charger Terhubung' : (batt.ac_plugged === false ? '🔋 Menggunakan Baterai' : '—')}
+            </span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-sage/80 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-300 ${pct <= 15 && !isCharging ? 'bg-red-600' : (pct <= 25 && !isCharging ? 'bg-amber-500' : 'bg-olive')}" style="width: ${Math.min(100, pct)}%"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+          <div class="rounded-lg bg-canvas border border-sage p-2">
+            <div class="text-forest/60">Estimasi Sisa</div>
+            <div class="font-mono font-bold text-forest">${batt.time_remaining_secs ? formatUptimeLong(batt.time_remaining_secs) : (isCharging ? 'Charging' : '—')}</div>
+          </div>
+          <div class="rounded-lg bg-canvas border border-sage p-2">
+            <div class="text-forest/60">Battery Health</div>
+            <div class="font-mono font-bold text-forest">${escapeHtml(healthStr)}</div>
+          </div>
+          <div class="rounded-lg bg-canvas border border-sage p-2">
+            <div class="text-forest/60">Cycle Count</div>
+            <div class="font-mono font-bold text-forest">${batt.cycle_count ?? '—'}</div>
+          </div>
+          <div class="rounded-lg bg-canvas border border-sage p-2">
+            <div class="text-forest/60">Voltage / Saver</div>
+            <div class="font-mono font-bold text-forest">${batt.voltage_mv ? `${(batt.voltage_mv / 1000).toFixed(2)}V` : '—'}${batt.battery_saver ? ' · Saver ON' : ''}</div>
+          </div>
+          <div class="col-span-2 rounded-lg bg-canvas border border-sage p-2">
+            <div class="text-forest/60">Kapasitas Penuh / Desain</div>
+            <div class="font-mono font-semibold text-forest truncate">${escapeHtml(capStr)}</div>
+          </div>
+          ${(batt.manufacturer || batt.model) ? `
+            <div class="col-span-2 text-[10px] text-forest/65 font-mono truncate">
+              ${escapeHtml([batt.manufacturer, batt.model].filter(Boolean).join(' · '))}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderMonitorPerCore(cpu, th) {
+      const grid = document.getElementById('mon-percore-grid');
+      const modelEl = document.getElementById('mon-cpu-model-label');
+      const freqEl = document.getElementById('mon-cpu-freq-badge');
+      if (modelEl) modelEl.textContent = cpu.brand || '—';
+      if (freqEl) freqEl.textContent = cpu.frequency_mhz ? `${cpu.frequency_mhz} MHz` : '— MHz';
+      if (!grid) return;
+
+      const cores = Array.isArray(cpu.per_core_pct) ? cpu.per_core_pct : [];
+      if (!cores.length) {
+        grid.innerHTML = `<div class="text-xs text-forest/55">Data per-core tidak tersedia.</div>`;
+        return;
+      }
+      grid.innerHTML = cores.map((val, idx) => {
+        const pct = Number(val || 0);
+        const barCls = pct >= th.cpu_crit_pct ? 'bg-red-600' : (pct >= th.cpu_warn_pct ? 'bg-amber-500' : 'bg-olive');
+        return `
+          <div class="rounded-xl bg-canvas border border-sage p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-mono">
+              <span class="text-forest/70">Core ${idx}</span>
+              <span class="font-bold text-forest">${pct.toFixed(0)}%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-sage/80 overflow-hidden">
+              <div class="h-full rounded-full ${barCls} transition-all duration-300" style="width: ${Math.min(100, pct)}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonitorSysInfoAndSensors(sys, sensors, th) {
+      const sysGrid = document.getElementById('mon-sysinfo-grid');
+      if (sysGrid) {
+        const rows = [
+          ['Hostname', sys.hostname || '—'],
+          ['OS', sys.os_version || sys.os_name || '—'],
+          ['Kernel / Arch', `${sys.kernel_version || '—'} (${sys.arch || '—'})`],
+          ['Uptime', formatUptimeLong(sys.uptime_secs)],
+          ['Load Avg (1/5/15m)', `${Number(sys.load_avg_1m || 0).toFixed(2)} / ${Number(sys.load_avg_5m || 0).toFixed(2)} / ${Number(sys.load_avg_15m || 0).toFixed(2)}`],
+          ['Total Proses', String(sys.process_count || 0)],
+        ];
+        sysGrid.innerHTML = rows.map(([k, v]) => `
+          <div class="rounded-lg bg-canvas border border-sage px-2.5 py-2">
+            <div class="text-[10px] text-forest/60">${escapeHtml(k)}</div>
+            <div class="font-mono font-semibold text-forest truncate" title="${escapeHtml(v)}">${escapeHtml(v)}</div>
+          </div>
+        `).join('');
+      }
+
+      const sensorList = document.getElementById('mon-sensors-list');
+      if (!sensorList) return;
+      if (!sensors.length) {
+        sensorList.innerHTML = `<div class="col-span-2 text-[11px] text-forest/55 italic">Sensor suhu hardware tidak terekspos oleh OS/driver pada perangkat ini.</div>`;
+        return;
+      }
+      sensorList.innerHTML = sensors.slice(0, 8).map(s => {
+        const t = Number(s.temperature_c || 0);
+        const cls = t >= th.temp_crit_c
+          ? 'border-red-300 bg-red-50 text-red-800'
+          : (t >= th.temp_warn_c ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-sage bg-canvas text-forest');
+        return `
+          <div class="rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 ${cls}">
+            <span class="truncate text-[11px]" title="${escapeHtml(s.label)}">${escapeHtml(s.label)}</span>
+            <span class="font-mono font-bold shrink-0">${t.toFixed(1)}°C</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMonitorProcesses(procs) {
+      const tbody = document.getElementById('mon-procs-tbody');
+      if (!tbody) return;
+      if (!procs.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-5 text-center text-forest/50">Tidak ada data proses.</td></tr>`;
+        return;
+      }
+      const sorted = [...procs].sort((a, b) => {
+        if (monitorProcSort === 'ram') return (b.memory_bytes || 0) - (a.memory_bytes || 0);
+        return (b.cpu_pct || 0) - (a.cpu_pct || 0) || (b.memory_bytes || 0) - (a.memory_bytes || 0);
+      }).slice(0, 15);
+
+      tbody.innerHTML = sorted.map(p => `
+        <tr class="hover:bg-canvas/70">
+          <td class="px-3 py-2 font-medium text-forest max-w-[160px] truncate" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</td>
+          <td class="px-3 py-2 text-right font-mono text-[11px] text-forest/65">${p.pid}</td>
+          <td class="px-3 py-2 text-right font-mono font-semibold ${p.cpu_pct >= 50 ? 'text-amber-700' : 'text-forest'}">${Number(p.cpu_pct || 0).toFixed(1)}%</td>
+          <td class="px-3 py-2 text-right font-mono text-forest">${formatBytes(p.memory_bytes)}</td>
+          <td class="px-3 py-2 text-right font-mono text-[10px] text-forest/70 whitespace-nowrap">${formatSpeed((p.disk_read_bps || 0) + (p.disk_write_bps || 0))}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMonitorNetworkInterfaces(ifaces) {
+      const tbody = document.getElementById('mon-net-tbody');
+      if (!tbody) return;
+      if (!ifaces.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="px-3 py-5 text-center text-forest/50">Tidak ada interface jaringan aktif.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = ifaces.map(n => `
+        <tr class="hover:bg-canvas/70">
+          <td class="px-3 py-2">
+            <div class="font-semibold text-forest truncate max-w-[160px]" title="${escapeHtml(n.name)}">${escapeHtml(n.name)}</div>
+            <div class="text-[10px] font-mono text-forest/55">${escapeHtml(n.mac_address || '—')}</div>
+          </td>
+          <td class="px-3 py-2 text-right font-mono text-olive font-semibold whitespace-nowrap">${formatSpeed(n.rx_bps)}</td>
+          <td class="px-3 py-2 text-right font-mono text-sky-700 font-semibold whitespace-nowrap">${formatSpeed(n.tx_bps)}</td>
+          <td class="px-3 py-2 text-right font-mono text-[10px] text-forest/75 whitespace-nowrap">
+            ↓${formatBytes(n.total_rx_bytes)} / ↑${formatBytes(n.total_tx_bytes)}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderMonitorAlertsHistory(rows) {
+      const tbody = document.getElementById('mon-alerts-tbody');
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-5 text-center text-forest/50">Belum ada peringatan batas wajar dalam 24 jam terakhir.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const isCrit = r.severity === 'CRITICAL';
+        const pill = isCrit
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">CRITICAL</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">WARNING</span>`;
+        const unit = r.metric === 'Suhu' ? '°C' : '%';
+        return `
+          <tr class="hover:bg-canvas/70">
+            <td class="px-3 py-2 whitespace-nowrap font-mono text-[11px] text-forest/75">${escapeHtml(formatDateTime(r.timestamp))}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${pill}</td>
+            <td class="px-3 py-2 font-semibold text-forest whitespace-nowrap">${escapeHtml(r.metric)}</td>
+            <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${Number(r.value).toFixed(1)}${unit} / ${Number(r.threshold).toFixed(0)}${unit}</td>
+            <td class="px-3 py-2 text-forest/80">${escapeHtml(r.message)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // Zero-Dependency High-DPI Canvas Line/Area Chart Renderer + Hover Tooltips
+    // -------------------------------------------------------------------------
+
+    function drawLineChart(canvasId, tooltipId, config) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 20) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const pad = { top: 14, right: 14, bottom: 26, left: 48 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      ctx.clearRect(0, 0, W, H);
+
+      const points = config.points || [];
+      if (points.length === 0) {
+        ctx.fillStyle = 'rgba(27, 67, 50, 0.45)';
+        ctx.font = '12px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Menunggu sampel data metrik...', W / 2, H / 2);
+        return;
+      }
+
+      // Compute Y max
+      let yMax = config.fixedMax ?? 100;
+      if (!config.fixedMax) {
+        let peak = 0;
+        for (const s of config.series) {
+          for (const p of points) {
+            const v = s.getValue(p);
+            if (v !== null && v !== undefined && isFinite(v) && v > peak) peak = v;
+          }
+        }
+        yMax = peak <= 0 ? (config.minScale || 1024) : peak * 1.18;
+      }
+
+      // Horizontal Gridlines & Y Labels
+      const gridLines = 4;
+      ctx.strokeStyle = 'rgba(216, 243, 220, 0.9)';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = 'rgba(27, 67, 50, 0.6)';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+
+      for (let i = 0; i <= gridLines; i++) {
+        const frac = i / gridLines;
+        const y = pad.top + plotH * (1 - frac);
+        const val = yMax * frac;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(config.formatY(val), pad.left - 6, y + 3);
+      }
+
+      // Optional Dashed Threshold Reference Lines
+      if (Array.isArray(config.refLines)) {
+        for (const ref of config.refLines) {
+          if (ref.value === null || ref.value === undefined || ref.value > yMax) continue;
+          const y = pad.top + plotH * (1 - ref.value / yMax);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = ref.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(W - pad.right, y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // X-Axis Time Labels
+      const n = points.length;
+      const xAt = idx => (n <= 1 ? pad.left + plotW / 2 : pad.left + (idx / (n - 1)) * plotW);
+      const yAt = val => pad.top + plotH * (1 - Math.max(0, Math.min(val, yMax)) / yMax);
+
+      ctx.fillStyle = 'rgba(27, 67, 50, 0.6)';
+      ctx.textAlign = 'center';
+      const showShortClock = monitorRange !== 'live';
+      const xLabelCount = Math.min(5, n);
+      for (let i = 0; i < xLabelCount; i++) {
+        const idx = xLabelCount === 1 ? 0 : Math.round((i * (n - 1)) / (xLabelCount - 1));
+        const x = xAt(idx);
+        const lbl = formatShortTime(points[idx].timestamp, showShortClock);
+        ctx.fillText(lbl, Math.max(pad.left + 16, Math.min(W - pad.right - 16, x)), H - 8);
+      }
+
+      // Draw each series (Area fill + Line)
+      for (const s of config.series) {
+        const coords = [];
+        for (let i = 0; i < n; i++) {
+          const v = s.getValue(points[i]);
+          if (v !== null && v !== undefined && isFinite(v)) {
+            coords.push({ x: xAt(i), y: yAt(v) });
+          } else {
+            coords.push(null);
+          }
+        }
+
+        // Split contiguous segments if nulls exist
+        let seg = [];
+        const flushSegment = () => {
+          if (seg.length === 0) return;
+          if (s.fill && seg.length >= 2) {
+            const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+            grad.addColorStop(0, s.fill);
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.beginPath();
+            ctx.moveTo(seg[0].x, pad.top + plotH);
+            for (const c of seg) ctx.lineTo(c.x, c.y);
+            ctx.lineTo(seg[seg.length - 1].x, pad.top + plotH);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+          }
+          ctx.beginPath();
+          seg.forEach((c, k) => (k === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.width || 2;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          if (seg.length === 1) {
+            ctx.beginPath();
+            ctx.arc(seg[0].x, seg[0].y, 3, 0, Math.PI * 2);
+            ctx.fillStyle = s.color;
+            ctx.fill();
+          }
+          seg = [];
+        };
+
+        for (const c of coords) {
+          if (c) seg.push(c);
+          else flushSegment();
+        }
+        flushSegment();
+      }
+
+      // Save state & bind interactive hover tooltip once
+      monitorChartsState[canvasId] = { points, config, pad, plotW, plotH, W, H, tooltipId };
+      if (!canvas.dataset.hoverBound) {
+        canvas.dataset.hoverBound = '1';
+        canvas.addEventListener('mousemove', e => handleChartHover(canvasId, e));
+        canvas.addEventListener('mouseleave', () => {
+          const st = monitorChartsState[canvasId];
+          if (st) document.getElementById(st.tooltipId)?.classList.add('hidden');
+        });
+      }
+    }
+
+    function handleChartHover(canvasId, event) {
+      const st = monitorChartsState[canvasId];
+      if (!st || !st.points.length) return;
+      const canvas = document.getElementById(canvasId);
+      const tooltip = document.getElementById(st.tooltipId);
+      if (!canvas || !tooltip) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const rel = Math.max(0, Math.min(1, (x - st.pad.left) / Math.max(1, st.plotW)));
+      const idx = Math.round(rel * (st.points.length - 1));
+      const pt = st.points[idx];
+      if (!pt) return;
+
+      const lines = [`<div class="text-sage font-bold mb-1">${escapeHtml(formatDateTime(pt.timestamp))}</div>`];
+      for (const s of st.config.series) {
+        const v = s.getValue(pt);
+        const formatted = (v === null || v === undefined || !isFinite(v)) ? '—' : s.formatTooltip(v);
+        lines.push(`<div><span style="color:${s.color}">●</span> ${escapeHtml(s.label)}: <strong>${escapeHtml(formatted)}</strong></div>`);
+      }
+      tooltip.innerHTML = lines.join('');
+      tooltip.classList.remove('hidden');
+
+      const tipW = tooltip.offsetWidth || 160;
+      const leftPos = x + 14 + tipW > st.W ? Math.max(4, x - tipW - 14) : x + 14;
+      tooltip.style.left = `${leftPos}px`;
+      tooltip.style.top = '10px';
+    }
+
+    function renderAllMonitorCharts() {
+      if (activeMainTab !== 'monitor') return;
+      const pts = monitorHistoryCache || [];
+      const th = monitorLatestSnapshot?.thresholds || { cpu_warn_pct: 80, cpu_crit_pct: 95, temp_warn_c: 80 };
+      const rangeLabels = { live: 'Live 5 menit terakhir', '1h': '1 jam terakhir', '6h': '6 jam terakhir', '24h': '24 jam terakhir' };
+      const metaText = `${rangeLabels[monitorRange] || monitorRange} · ${pts.length} titik data`;
+
+      const setMeta = id => { const el = document.getElementById(id); if (el) el.textContent = metaText; };
+      setMeta('mon-chart-cpuram-meta');
+      setMeta('mon-chart-net-meta');
+      setMeta('mon-chart-diskio-meta');
+      setMeta('mon-chart-batt-meta');
+
+      // 1. CPU & RAM (%)
+      drawLineChart('mon-chart-cpuram', 'mon-tooltip-cpuram', {
+        points: pts,
+        fixedMax: 100,
+        formatY: v => `${Math.round(v)}%`,
+        refLines: [
+          { value: th.cpu_warn_pct, color: 'rgba(217, 119, 6, 0.55)' },
+          { value: th.cpu_crit_pct, color: 'rgba(220, 38, 38, 0.65)' },
+        ],
+        series: [
+          { label: 'CPU', color: '#40916C', fill: 'rgba(64, 145, 108, 0.20)', getValue: p => p.cpu_pct, formatTooltip: v => `${Number(v).toFixed(1)}%` },
+          { label: 'RAM', color: '#0284C7', fill: 'rgba(2, 132, 199, 0.14)', getValue: p => p.ram_pct, formatTooltip: v => `${Number(v).toFixed(1)}%` },
+          { label: 'Swap', color: '#9333EA', fill: null, width: 1.5, getValue: p => p.swap_pct, formatTooltip: v => `${Number(v).toFixed(1)}%` },
+        ],
+      });
+
+      // 2. Network RX / TX
+      drawLineChart('mon-chart-net', 'mon-tooltip-net', {
+        points: pts,
+        fixedMax: null,
+        minScale: 10 * 1024,
+        formatY: v => formatSpeed(v),
+        series: [
+          { label: 'Download (RX)', color: '#16A34A', fill: 'rgba(22, 163, 74, 0.18)', getValue: p => p.net_rx_bps, formatTooltip: v => formatSpeed(v) },
+          { label: 'Upload (TX)', color: '#0EA5E9', fill: 'rgba(14, 165, 233, 0.14)', getValue: p => p.net_tx_bps, formatTooltip: v => formatSpeed(v) },
+        ],
+      });
+
+      // 3. Disk I/O Read / Write
+      drawLineChart('mon-chart-diskio', 'mon-tooltip-diskio', {
+        points: pts,
+        fixedMax: null,
+        minScale: 64 * 1024,
+        formatY: v => formatSpeed(v),
+        series: [
+          { label: 'Disk Read', color: '#0D9488', fill: 'rgba(13, 148, 136, 0.18)', getValue: p => p.disk_read_bps, formatTooltip: v => formatSpeed(v) },
+          { label: 'Disk Write', color: '#EA580C', fill: 'rgba(234, 88, 12, 0.14)', getValue: p => p.disk_write_bps, formatTooltip: v => formatSpeed(v) },
+        ],
+      });
+
+      // 4. Battery (%) & Temperature (°C)
+      drawLineChart('mon-chart-batt', 'mon-tooltip-batt', {
+        points: pts,
+        fixedMax: 105,
+        formatY: v => `${Math.round(v)}`,
+        refLines: [
+          { value: th.temp_warn_c, color: 'rgba(220, 38, 38, 0.45)' },
+        ],
+        series: [
+          { label: 'Baterai', color: '#15803D', fill: 'rgba(21, 128, 61, 0.18)', getValue: p => p.battery_pct, formatTooltip: v => `${Number(v).toFixed(0)}%` },
+          { label: 'Suhu Max', color: '#DC2626', fill: 'rgba(220, 38, 38, 0.12)', getValue: p => p.max_temp_c, formatTooltip: v => `${Number(v).toFixed(1)}°C` },
+        ],
+      });
+    }
+
+    async function refreshSelectedDeviceData(includeHistory) {
+      await loadMonitorSnapshot();
+      if (includeHistory) {
+        await Promise.all([loadMonitorHistory(), loadMonitorAlerts(), loadMlDeviceInsights()]);
+      }
+    }
+
+    async function refreshMonitorAll(includeHistory) {
+      await loadMonitorDevices();
+      await refreshSelectedDeviceData(includeHistory);
+    }
+
+    // =========================================================================
+    // MACHINE LEARNING & DEEP LEARNING (ONNX) DASHBOARD INTEGRATION
+    // =========================================================================
+    let mlCurrentConfig = {
+      enabled: true,
+      models_dir: 'models',
+      anomaly_sensitivity: 'medium',
+      ai_edr_mode: 'alert_only',
+      ai_quarantine_threshold: 0.92,
+      smart_schedule_defer: true,
+    };
+
+    function syncMlConfigControls(cfg) {
+      if (!cfg) return;
+      mlCurrentConfig = { ...mlCurrentConfig, ...cfg };
+      const sensEl = document.getElementById('ml-sensitivity-select');
+      if (sensEl && document.activeElement !== sensEl) sensEl.value = mlCurrentConfig.anomaly_sensitivity || 'medium';
+      const modeEl = document.getElementById('ml-edr-mode-select');
+      if (modeEl && document.activeElement !== modeEl) modeEl.value = mlCurrentConfig.ai_edr_mode || 'alert_only';
+    }
+
+    async function saveMlConfigFromUi() {
+      const sensEl = document.getElementById('ml-sensitivity-select');
+      const modeEl = document.getElementById('ml-edr-mode-select');
+      const nextCfg = {
+        ...mlCurrentConfig,
+        anomaly_sensitivity: sensEl ? sensEl.value : mlCurrentConfig.anomaly_sensitivity,
+        ai_edr_mode: modeEl ? modeEl.value : mlCurrentConfig.ai_edr_mode,
+      };
+      try {
+        const res = await fetch('/api/ml/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nextCfg),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          syncMlConfigControls(data.config || nextCfg);
+          showToast(data.message || 'Konfigurasi AI berhasil disimpan.', 'success');
+          loadMlDeviceInsights();
+        } else {
+          showToast(data.error || 'Gagal menyimpan konfigurasi AI.', 'error');
+        }
+      } catch {
+        showToast('Network error saat menyimpan konfigurasi AI.', 'error');
+      }
+    }
+
+    async function reloadMlOnnxModels() {
+      try {
+        const res = await fetch('/api/ml/reload-models', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          showToast(data.message || 'Model ONNX berhasil dimuat ulang.', 'success');
+          loadMlDeviceInsights();
+          loadMlSecurityVerdicts();
+        } else {
+          showToast(data.error || 'Gagal reload model ONNX.', 'error');
+        }
+      } catch {
+        showToast('Network error reload model ONNX.', 'error');
+      }
+    }
+
+    async function loadMlDeviceInsights() {
+      try {
+        const res = await fetch(`/api/monitor/devices/${encodeURIComponent(selectedMonitorDeviceId)}/ml/insights`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.config) syncMlConfigControls(data.config);
+
+        const ins = data.insights;
+        const anoms = Array.isArray(data.anomalies_24h) ? data.anomalies_24h : [];
+        const scoreEl = document.getElementById('ml-dev-health-score');
+        const lblEl = document.getElementById('ml-dev-health-lbl');
+        const sumEl = document.getElementById('ml-dev-summary');
+        const aePill = document.getElementById('ml-dev-ae-pill');
+        const learnPill = document.getElementById('ml-dev-learn-pill');
+        const anomScoreEl = document.getElementById('ml-dev-anom-score');
+        const anomSevEl = document.getElementById('ml-dev-anom-sev');
+        const anomMetaEl = document.getElementById('ml-dev-anom-meta');
+
+        if (ins) {
+          if (scoreEl) scoreEl.textContent = `${ins.health_score}/100`;
+          if (lblEl) {
+            lblEl.textContent = ins.health_label || 'OPTIMAL';
+            lblEl.className = ins.health_label === 'CRITICAL'
+              ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white'
+              : (ins.health_label === 'DEGRADED'
+                ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white'
+                : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest');
+          }
+          if (sumEl) sumEl.textContent = ins.health_summary || '';
+          if (aePill) aePill.textContent = `ONNX Autoencoder (${ins.autoencoder_model_source || 'embedded'})`;
+
+          const a = ins.anomaly || {};
+          if (learnPill) {
+            learnPill.textContent = a.baseline_ready
+              ? `Baseline Jam ${String(a.hour ?? 0).padStart(2, '0')}:00 Ready`
+              : `Learning Baseline ${a.learning_progress_pct ?? 0}%`;
+          }
+          if (anomScoreEl) anomScoreEl.textContent = `${Number(a.score || 0).toFixed(1)}`;
+          if (anomSevEl) {
+            anomSevEl.textContent = a.severity || 'NORMAL';
+            anomSevEl.className = a.severity === 'ANOMALY'
+              ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white'
+              : (a.severity === 'UNUSUAL'
+                ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white'
+                : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest');
+          }
+          if (anomMetaEl) {
+            anomMetaEl.textContent = `AE MSE: ${Number(a.ae_error || 0).toFixed(4)} · Z: ${Number(a.stat_zscore || 0).toFixed(2)}`;
+          }
+
+          // Forecasts
+          const fBox = document.getElementById('ml-dev-forecasts-list');
+          const forecasts = Array.isArray(ins.forecasts) ? ins.forecasts : [];
+          if (fBox) {
+            fBox.innerHTML = forecasts.length
+              ? forecasts.map(f => `
+                  <div class="rounded-lg bg-white border border-sage px-2.5 py-1.5 flex items-start justify-between gap-2">
+                    <span class="leading-snug"><strong class="text-forest">${escapeHtml(f.metric_label)}:</strong> ${escapeHtml(f.summary)}</span>
+                  </div>
+                `).join('')
+              : `<div class="text-forest/55">Belum cukup sampel untuk proyeksi tren.</div>`;
+          }
+
+          // Memory Leaks
+          const leaks = Array.isArray(ins.memory_leak_suspects) ? ins.memory_leak_suspects : [];
+          const leakPill = document.getElementById('ml-leak-count-pill');
+          if (leakPill) {
+            leakPill.textContent = String(leaks.length);
+            leakPill.className = leaks.length > 0
+              ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white'
+              : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest';
+          }
+          const leaksBox = document.getElementById('ml-leaks-list');
+          if (leaksBox) {
+            leaksBox.innerHTML = leaks.length
+              ? leaks.map(l => `
+                  <div class="rounded-lg bg-amber-50 border border-amber-300 px-2.5 py-2 text-amber-950">
+                    <div class="flex items-center justify-between font-mono font-bold text-[11px]">
+                      <span>${escapeHtml(l.name)} (PID ${l.pid})</span>
+                      <span>+${Number(l.growth_mb_per_hour).toFixed(1)} MB/jam</span>
+                    </div>
+                    <div class="text-[10px] text-amber-900 mt-0.5">${escapeHtml(l.reason)}</div>
+                  </div>
+                `).join('')
+              : `<div class="text-[11px] text-forest/55">Tidak ada proses dengan indikasi kebocoran memori (RAM stabil).</div>`;
+          }
+        }
+
+        // 24h AI Anomaly History
+        const anomCntPill = document.getElementById('ml-anom-count-pill');
+        if (anomCntPill) anomCntPill.textContent = String(anoms.length);
+        const anomsBox = document.getElementById('ml-anomalies-list');
+        if (anomsBox) {
+          anomsBox.innerHTML = anoms.length
+            ? anoms.slice(0, 12).map(a => `
+                <div class="rounded-lg bg-white border border-sage px-2.5 py-1.5">
+                  <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span class="font-bold ${a.severity === 'ANOMALY' ? 'text-red-700' : 'text-amber-700'}">${escapeHtml(a.severity)} (${Number(a.score).toFixed(0)}/100) · ${escapeHtml(a.primary_metric)}</span>
+                    <span class="text-forest/60">${escapeHtml(formatDateTime(a.timestamp))}</span>
+                  </div>
+                  <div class="text-[11px] text-forest/80 mt-0.5">${escapeHtml(a.explanation)}</div>
+                </div>
+              `).join('')
+            : `<div class="text-[11px] text-forest/55">Belum ada anomali sistem terdeteksi dalam 24 jam terakhir.</div>`;
+        }
+      } catch {}
+    }
+
+    async function loadMlSecurityVerdicts() {
+      try {
+        const res = await fetch('/api/ml/security/verdicts?limit=60', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.config) syncMlConfigControls(data.config);
+
+        const mp = document.getElementById('ml-edr-model-pill');
+        if (mp) mp.textContent = `ONNX MLP (${data.model_source || 'embedded'})`;
+
+        const gp = document.getElementById('ml-edr-guard-pill');
+        const rg = data.ransomware_guard || {};
+        if (gp) {
+          const rl = rg.risk_level || 'NORMAL';
+          gp.textContent = `Ransomware Guard: ${rl} (${rg.events_in_window_15s || 0} ev/15s)`;
+          gp.className = rl === 'CRITICAL'
+            ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white'
+            : (rl === 'ELEVATED'
+              ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white'
+              : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest');
+        }
+
+        const tbody = document.getElementById('ml-edr-verdicts-tbody');
+        const rows = Array.isArray(data.verdicts) ? data.verdicts : [];
+        if (tbody) {
+          if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-4 text-center text-forest/50">Belum ada hasil analisis AI. Gunakan "Analyze with AI" atau tunggu event file baru.</td></tr>`;
+          } else {
+            tbody.innerHTML = rows.map(r => {
+              const vCls = r.verdict === 'MALICIOUS'
+                ? 'bg-red-600 text-white'
+                : (r.verdict === 'SUSPICIOUS' ? 'bg-amber-500 text-white' : 'bg-sage text-forest');
+              return `
+                <tr class="hover:bg-canvas/70">
+                  <td class="px-3 py-2 whitespace-nowrap font-mono text-[10px] text-forest/70">${escapeHtml(formatDateTime(r.timestamp))}</td>
+                  <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${vCls}">${escapeHtml(r.verdict)}</span></td>
+                  <td class="px-3 py-2 text-right font-mono font-bold text-forest">${(Number(r.threat_prob || 0) * 100).toFixed(1)}%</td>
+                  <td class="px-3 py-2 text-right font-mono text-forest/80">${Number(r.entropy || 0).toFixed(2)}</td>
+                  <td class="px-3 py-2">
+                    <div class="font-mono text-[11px] text-forest truncate max-w-md" title="${escapeHtml(r.file_path)}">${escapeHtml(r.file_path)}</div>
+                    <div class="text-[10px] text-forest/65">${escapeHtml(r.reasons)}</div>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+          }
+        }
+      } catch {}
+    }
+
+    async function analyzeFileWithAi() {
+      const path = (document.getElementById('ml-analyze-path-input')?.value || '').trim();
+      const box = document.getElementById('ml-analyze-result');
+      if (!path) {
+        showToast('Masukkan path file yang ingin dianalisis AI.', 'warning');
+        return;
+      }
+      if (box) {
+        box.className = 'rounded-xl border border-sage bg-white p-3 text-xs text-forest/70';
+        box.textContent = 'Mengekstrak 16 fitur statis & menjalankan ONNX Deep MLP...';
+      }
+      try {
+        const res = await fetch('/api/ml/security/analyze-file', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (box) {
+            box.className = 'rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-800';
+            box.textContent = data.error || 'Gagal menganalisis file.';
+          }
+          return;
+        }
+        const pct = (Number(data.threat_prob || 0) * 100).toFixed(1);
+        const cls = data.verdict === 'MALICIOUS'
+          ? 'border-red-300 bg-red-50 text-red-900'
+          : (data.verdict === 'SUSPICIOUS' ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-sage bg-sage/35 text-forest');
+        if (box) {
+          box.className = `rounded-xl border p-3 text-xs space-y-1 ${cls}`;
+          box.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold">Verdict: ${escapeHtml(data.verdict)} (Threat Score ${pct}%)</span>
+              <span class="font-mono text-[11px]">Entropy: ${Number(data.entropy || 0).toFixed(2)}/8.0 · Size: ${formatBytes(data.file_size)}</span>
+            </div>
+            <div class="text-[11px]">Alasan: ${escapeHtml((data.reasons || []).join(' · '))}</div>
+          `;
+        }
+        loadMlSecurityVerdicts();
+      } catch {
+        showToast('Network error saat menganalisis file.', 'error');
+      }
+    }
+
+    async function loadMlBackupRecommendations() {
+      try {
+        const res = await fetch('/api/ml/backup/recommendations', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // 1. Backup Tab Forecast Card
+        const f = data.forecast || {};
+        const d = data.deferral_now || {};
+        const durEl = document.getElementById('ml-bk-est-dur');
+        const grwEl = document.getElementById('ml-bk-est-growth');
+        const rwEl = document.getElementById('ml-bk-est-runway');
+        const sumEl = document.getElementById('ml-bk-summary');
+        const defPill = document.getElementById('ml-bk-defer-pill');
+
+        if (durEl) durEl.textContent = f.predicted_next_duration_secs ? formatDuration(f.predicted_next_duration_secs) : '—';
+        if (grwEl) grwEl.textContent = f.estimated_monthly_growth_bytes ? `+${formatBytes(f.estimated_monthly_growth_bytes)}` : '—';
+        if (rwEl) {
+          rwEl.textContent = f.estimated_months_until_repo_full
+            ? `~${Number(f.estimated_months_until_repo_full).toFixed(1)} bln`
+            : (f.repo_drive_free_bytes ? `${formatBytes(f.repo_drive_free_bytes)} free` : '—');
+        }
+        if (sumEl) sumEl.textContent = f.summary || '';
+        if (defPill) {
+          defPill.textContent = d.should_defer_now ? '⏳ Disarankan Tunda' : '✓ Kondisi Ideal Backup';
+          defPill.title = d.reason || '';
+          defPill.className = d.should_defer_now
+            ? 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500 text-white'
+            : 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sage text-forest';
+        }
+
+        // 2. Schedule Tab 24h Heatmap
+        const hm = document.getElementById('ml-sched-heatmap');
+        const slots = Array.isArray(data.hourly_heatmap) ? data.hourly_heatmap : [];
+        if (hm && slots.length) {
+          hm.innerHTML = slots.map(s => {
+            const hPct = Math.max(18, s.idle_score);
+            const barCls = s.idle_score >= 75
+              ? 'bg-olive hover:bg-forest'
+              : (s.idle_score >= 55 ? 'bg-mint hover:bg-olive' : 'bg-amber-400 hover:bg-amber-500');
+            const tip = `${s.label} — Idle Score ${s.idle_score}/100 (CPU ~${s.avg_cpu_pct}%, AC ${s.ac_plugged_pct}%${s.observed ? `, ${s.sample_count} sampel` : ', prior'})`;
+            return `
+              <button type="button" onclick="applyRecommendedBackupHour('${escapeHtml(s.label)}')" title="${escapeHtml(tip)}" class="w-full rounded-t-md transition ${barCls}" style="height: ${hPct}%"></button>
+            `;
+          }).join('');
+        }
+
+        // 3. Top-3 Recommended Windows
+        const topBox = document.getElementById('ml-sched-top-windows');
+        const wins = Array.isArray(data.top_windows) ? data.top_windows : [];
+        if (topBox && wins.length) {
+          topBox.innerHTML = wins.map(w => `
+            <div class="rounded-xl bg-canvas border border-sage p-3 flex flex-col justify-between gap-2">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-forest">#${w.rank} Pukul ${escapeHtml(w.time_hhmm)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sage text-forest">Idle ${w.idle_score}%</span>
+                </div>
+                <p class="text-[11px] text-forest/70 mt-1">${escapeHtml(w.reason)}</p>
+              </div>
+              <button type="button" onclick="applyRecommendedBackupHour('${escapeHtml(w.time_hhmm)}')" class="w-full py-1.5 rounded-lg text-[11px] font-semibold bg-olive hover:bg-forest text-white transition">
+                Terapkan Jam ${escapeHtml(w.time_hhmm)}
+              </button>
+            </div>
+          `).join('');
+        }
+      } catch {}
+    }
+
+    function applyRecommendedBackupHour(hhmm) {
+      const dailyRadio = document.querySelector('input[name="sched-mode"][value="daily"]');
+      if (dailyRadio) dailyRadio.checked = true;
+      const timeInput = document.getElementById('sched-daily-time');
+      if (timeInput) timeInput.value = hhmm;
+      if (typeof updateScheduleFormVisibility === 'function') updateScheduleFormVisibility();
+      showToast(`Jam backup diset ke ${hhmm} (Daily). Klik "Save Settings" untuk menyimpan jadwal.`, 'info');
+    }
+
+    window.addEventListener('resize', () => {
+      if (activeMainTab === 'monitor') renderAllMonitorCharts();
+    });
+
     fetchStatus();
     fetchHistory();
     loadBackupDestDrives();
     loadEdrSummary();
+    loadMonitorDevices();
+    loadMlBackupRecommendations();
     checkAppUpdate(false);
     setInterval(fetchStatus, 1000);
     setInterval(fetchHistory, 10000);
     setInterval(loadEdrSummary, 5000);
+    // Live polling for Device Monitor tab (2s snapshot, 10s fleet + badge, 20s 24h history/alerts/AI)
+    setInterval(() => {
+      if (activeMainTab === 'monitor') {
+        loadMonitorSnapshot();
+      }
+    }, 2000);
+    setInterval(loadMonitorDevices, 10000);
+    setInterval(() => {
+      if (activeMainTab === 'monitor') {
+        if (monitorRange !== 'live') loadMonitorHistory();
+        loadMonitorAlerts();
+        loadMlDeviceInsights();
+      }
+      if (activeMainTab === 'backup' || activeMainTab === 'schedule') {
+        loadMlBackupRecommendations();
+      }
+      if (activeMainTab === 'security') {
+        loadMlSecurityVerdicts();
+      }
+    }, 20000);
   </script>
 </body>
 </html>

@@ -1,0 +1,20 @@
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Sensitive secrets & local environments
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# Python virtualenvs & caches (ml-training/)
+ml-training/.venv/
+ml-training/venv/
+ml-training/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo

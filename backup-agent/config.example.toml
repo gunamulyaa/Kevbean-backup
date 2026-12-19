@@ -86,3 +86,36 @@ feed_sync_interval_hours = 6
 github_repo = "gunamulyaa/Kevbean-backup"
 # Optional local path to a newer kevbean-backup.exe for 1-click offline/dev updates
 local_binary_path = ""
+
+[monitor]
+# Enable real-time device monitoring & 24-hour SQLite history
+enabled = true
+sample_interval_secs = 2
+persist_interval_secs = 30
+retention_hours = 24
+
+[monitor.thresholds]
+cpu_warn_pct = 80.0
+cpu_crit_pct = 95.0
+ram_warn_pct = 80.0
+ram_crit_pct = 92.0
+disk_warn_pct = 85.0
+disk_crit_pct = 95.0
+temp_warn_c = 80.0
+temp_crit_c = 92.0
+battery_low_warn_pct = 20.0
+battery_low_crit_pct = 10.0
+
+[ml]
+# Enable integrated Machine Learning & Deep Learning (ONNX) engine
+enabled = true
+# Folder for custom re-trained .onnx models (falls back to embedded ONNX models if empty)
+models_dir = "models"
+# Anomaly detection sensitivity: "low" | "medium" | "high"
+anomaly_sensitivity = "medium"
+# AI Antivirus action mode: "alert_only" (recommended default) | "auto_quarantine"
+ai_edr_mode = "alert_only"
+# Minimum AI threat probability (0.60..0.99) for auto-quarantine when enabled
+ai_quarantine_threshold = 0.92
+# Enable smart backup idle-window recommendations & deferral hints
+smart_schedule_defer = true

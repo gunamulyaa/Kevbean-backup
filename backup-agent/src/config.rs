@@ -20,6 +20,224 @@ pub struct Config {
     pub security: SecurityConfig,
     #[serde(default)]
     pub update: UpdateConfig,
+    #[serde(default)]
+    pub monitor: MonitorConfig,
+    #[serde(default)]
+    pub ml: MlConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MlConfig {
+    /// Enable integrated ML & Deep Learning (ONNX) engine across Device Monitor, EDR, and Smart Backup.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Directory containing optional external `.onnx` model overrides (`telemetry_autoencoder.onnx`, `malware_static.onnx`).
+    #[serde(default = "default_ml_models_dir")]
+    pub models_dir: String,
+    /// Anomaly detection sensitivity: "low" | "medium" | "high"
+    #[serde(default = "default_ml_sensitivity")]
+    pub anomaly_sensitivity: String,
+    /// AI EDR action mode: "alert_only" (safe default) | "auto_quarantine"
+    #[serde(default = "default_ml_edr_mode")]
+    pub ai_edr_mode: String,
+    /// Confidence threshold (0.50..0.99) required for AI alert/quarantine verdicts.
+    #[serde(default = "default_ml_quarantine_threshold")]
+    pub ai_quarantine_threshold: f32,
+    /// Enable smart backup deferral recommendation when system load is high or on low battery.
+    #[serde(default = "default_true")]
+    pub smart_schedule_defer: bool,
+}
+
+impl Default for MlConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            models_dir: default_ml_models_dir(),
+            anomaly_sensitivity: default_ml_sensitivity(),
+            ai_edr_mode: default_ml_edr_mode(),
+            ai_quarantine_threshold: default_ml_quarantine_threshold(),
+            smart_schedule_defer: true,
+        }
+    }
+}
+
+impl MlConfig {
+    pub fn normalized(&self) -> Self {
+        let sens = match self.anomaly_sensitivity.trim().to_lowercase().as_str() {
+            "low" => "low".to_string(),
+            "high" => "high".to_string(),
+            _ => "medium".to_string(),
+        };
+        let mode = match self.ai_edr_mode.trim().to_lowercase().as_str() {
+            "auto_quarantine" => "auto_quarantine".to_string(),
+            _ => "alert_only".to_string(),
+        };
+        let models_dir = if self.models_dir.trim().is_empty() {
+            default_ml_models_dir()
+        } else {
+            self.models_dir.trim().to_string()
+        };
+        Self {
+            enabled: self.enabled,
+            models_dir,
+            anomaly_sensitivity: sens,
+            ai_edr_mode: mode,
+            ai_quarantine_threshold: self.ai_quarantine_threshold.clamp(0.60, 0.99),
+            smart_schedule_defer: self.smart_schedule_defer,
+        }
+    }
+}
+
+fn default_ml_models_dir() -> String {
+    "models".to_string()
+}
+fn default_ml_sensitivity() -> String {
+    "medium".to_string()
+}
+fn default_ml_edr_mode() -> String {
+    "alert_only".to_string()
+}
+fn default_ml_quarantine_threshold() -> f32 {
+    0.92
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MonitorConfig {
+    /// Enable background device telemetry monitoring & 24h history storage.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Real-time sampling interval in seconds (default 2s, clamped 1..30).
+    #[serde(default = "default_monitor_sample_secs")]
+    pub sample_interval_secs: u64,
+    /// SQLite history persistence interval in seconds (default 30s, clamped 10..300).
+    #[serde(default = "default_monitor_persist_secs")]
+    pub persist_interval_secs: u64,
+    /// Number of hours of metrics & alert history retained in SQLite (default 24h).
+    #[serde(default = "default_monitor_retention_hours")]
+    pub retention_hours: u64,
+    /// Alert thresholds for abnormal hardware usage / low battery / high temperature.
+    #[serde(default)]
+    pub thresholds: MonitorThresholds,
+}
+
+impl Default for MonitorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            sample_interval_secs: default_monitor_sample_secs(),
+            persist_interval_secs: default_monitor_persist_secs(),
+            retention_hours: default_monitor_retention_hours(),
+            thresholds: MonitorThresholds::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MonitorThresholds {
+    #[serde(default = "default_cpu_warn_pct")]
+    pub cpu_warn_pct: f32,
+    #[serde(default = "default_cpu_crit_pct")]
+    pub cpu_crit_pct: f32,
+    #[serde(default = "default_ram_warn_pct")]
+    pub ram_warn_pct: f32,
+    #[serde(default = "default_ram_crit_pct")]
+    pub ram_crit_pct: f32,
+    #[serde(default = "default_disk_warn_pct")]
+    pub disk_warn_pct: f32,
+    #[serde(default = "default_disk_crit_pct")]
+    pub disk_crit_pct: f32,
+    #[serde(default = "default_temp_warn_c")]
+    pub temp_warn_c: f32,
+    #[serde(default = "default_temp_crit_c")]
+    pub temp_crit_c: f32,
+    #[serde(default = "default_battery_low_warn_pct")]
+    pub battery_low_warn_pct: f32,
+    #[serde(default = "default_battery_low_crit_pct")]
+    pub battery_low_crit_pct: f32,
+}
+
+impl Default for MonitorThresholds {
+    fn default() -> Self {
+        Self {
+            cpu_warn_pct: default_cpu_warn_pct(),
+            cpu_crit_pct: default_cpu_crit_pct(),
+            ram_warn_pct: default_ram_warn_pct(),
+            ram_crit_pct: default_ram_crit_pct(),
+            disk_warn_pct: default_disk_warn_pct(),
+            disk_crit_pct: default_disk_crit_pct(),
+            temp_warn_c: default_temp_warn_c(),
+            temp_crit_c: default_temp_crit_c(),
+            battery_low_warn_pct: default_battery_low_warn_pct(),
+            battery_low_crit_pct: default_battery_low_crit_pct(),
+        }
+    }
+}
+
+impl MonitorThresholds {
+    pub fn normalized(&self) -> Self {
+        let cpu_warn = self.cpu_warn_pct.clamp(10.0, 99.0);
+        let cpu_crit = self.cpu_crit_pct.clamp(cpu_warn, 100.0);
+        let ram_warn = self.ram_warn_pct.clamp(10.0, 99.0);
+        let ram_crit = self.ram_crit_pct.clamp(ram_warn, 100.0);
+        let disk_warn = self.disk_warn_pct.clamp(10.0, 99.0);
+        let disk_crit = self.disk_crit_pct.clamp(disk_warn, 100.0);
+        let temp_warn = self.temp_warn_c.clamp(40.0, 110.0);
+        let temp_crit = self.temp_crit_c.clamp(temp_warn, 120.0);
+        let batt_crit = self.battery_low_crit_pct.clamp(2.0, 50.0);
+        let batt_warn = self.battery_low_warn_pct.clamp(batt_crit, 80.0);
+        Self {
+            cpu_warn_pct: cpu_warn,
+            cpu_crit_pct: cpu_crit,
+            ram_warn_pct: ram_warn,
+            ram_crit_pct: ram_crit,
+            disk_warn_pct: disk_warn,
+            disk_crit_pct: disk_crit,
+            temp_warn_c: temp_warn,
+            temp_crit_c: temp_crit,
+            battery_low_warn_pct: batt_warn,
+            battery_low_crit_pct: batt_crit,
+        }
+    }
+}
+
+fn default_monitor_sample_secs() -> u64 {
+    2
+}
+fn default_monitor_persist_secs() -> u64 {
+    30
+}
+fn default_monitor_retention_hours() -> u64 {
+    24
+}
+fn default_cpu_warn_pct() -> f32 {
+    80.0
+}
+fn default_cpu_crit_pct() -> f32 {
+    95.0
+}
+fn default_ram_warn_pct() -> f32 {
+    80.0
+}
+fn default_ram_crit_pct() -> f32 {
+    92.0
+}
+fn default_disk_warn_pct() -> f32 {
+    85.0
+}
+fn default_disk_crit_pct() -> f32 {
+    95.0
+}
+fn default_temp_warn_c() -> f32 {
+    80.0
+}
+fn default_temp_crit_c() -> f32 {
+    92.0
+}
+fn default_battery_low_warn_pct() -> f32 {
+    20.0
+}
+fn default_battery_low_crit_pct() -> f32 {
+    10.0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

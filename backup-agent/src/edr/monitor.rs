@@ -182,11 +182,54 @@ pub fn spawn_file_monitor(
                             tokio::spawn(async move {
                                 // Small settle delay so file writer finishes flushing bytes
                                 tokio::time::sleep(Duration::from_millis(120)).await;
-                                if let Err(err) = rt_clone.inspect_and_handle_file(&path_clone).await {
-                                    eprintln!(
-                                        "[edr/fs] Gagal memindai file {}: {err}",
-                                        path_clone.display()
-                                    );
+                                match rt_clone.inspect_and_handle_file(&path_clone).await {
+                                    Ok(Some(_)) => {
+                                        // Already detected/handled by signature AV
+                                    }
+                                    Ok(None) => {
+                                        // Run zero-day ONNX AI static classifier & behavioral ransomware guard
+                                        let ml_opt = if let Some(st) = &rt_clone.app_state {
+                                            st.lock().await.ml.clone()
+                                        } else {
+                                            None
+                                        };
+                                        if let Some(ml) = ml_opt {
+                                            if let Some((analysis, should_quarantine)) =
+                                                ml.inspect_realtime_file(&path_clone).await
+                                            {
+                                                if should_quarantine && path_clone.exists() {
+                                                    let rule = format!(
+                                                        "AI_ONNX_ZeroDay ({:.0}%)",
+                                                        analysis.threat_prob * 100.0
+                                                    );
+                                                    let sha = crate::edr::av::sha256_file(&path_clone)
+                                                        .unwrap_or_else(|_| "unknown".to_string());
+                                                    let desc = format!(
+                                                        "AI Deep Learning static classifier detected {} (entropy {:.2}): {}",
+                                                        analysis.verdict,
+                                                        analysis.entropy,
+                                                        analysis.reasons.join("; ")
+                                                    );
+                                                    let _ = crate::edr::quarantine::quarantine_file(
+                                                        &rt_clone.db,
+                                                        &rt_clone.dirs.quarantine_dir,
+                                                        &rt_clone.exclusions,
+                                                        &path_clone,
+                                                        &sha,
+                                                        &rule,
+                                                        "HIGH",
+                                                        &desc,
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Err(err) => {
+                                        eprintln!(
+                                            "[edr/fs] Gagal memindai file {}: {err}",
+                                            path_clone.display()
+                                        );
+                                    }
                                 }
                             });
                         }

@@ -1,10 +1,12 @@
 use crate::backup;
-use crate::config::{Config, ScheduleConfig};
+use crate::config::{Config, MlConfig, MonitorThresholds, ScheduleConfig};
 use crate::db::Database;
 use crate::edr::EdrRuntime;
+use crate::ml::MlRuntime;
 use crate::restore::{self, BmrKitRequest, RestoreRequest};
 use crate::scheduler;
 use crate::service;
+use crate::system_monitor::{self, DeviceMonitorRuntime, DeviceSnapshot, DeviceSummaryCard};
 use crate::updater;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
@@ -99,6 +101,8 @@ pub struct AppState {
     pub backup_cancel_tx: Option<watch::Sender<bool>>,
     pub shutdown_tx: Option<Arc<watch::Sender<bool>>>,
     pub edr: Option<Arc<EdrRuntime>>,
+    pub monitor: Option<Arc<DeviceMonitorRuntime>>,
+    pub ml: Option<Arc<MlRuntime>>,
 }
 
 impl AppState {
@@ -141,6 +145,8 @@ impl AppState {
             backup_cancel_tx: None,
             shutdown_tx,
             edr: None,
+            monitor: None,
+            ml: None,
         }
     }
 
@@ -273,6 +279,59 @@ pub fn create_router(state: SharedState) -> Router {
         )
         .route("/api/edr/vulns", get(edr_vulns_handler))
         .route("/api/edr/scan", post(edr_scan_handler))
+        // Device Monitoring & Multi-Device Telemetry API
+        .route("/api/monitor/snapshot", get(monitor_local_snapshot_handler))
+        .route("/api/monitor/history", get(monitor_local_history_handler))
+        .route(
+            "/api/monitor/alerts",
+            get(monitor_local_alerts_handler).delete(monitor_local_clear_alerts_handler),
+        )
+        .route(
+            "/api/monitor/thresholds",
+            get(monitor_local_get_thresholds_handler).post(monitor_local_update_thresholds_handler),
+        )
+        .route(
+            "/api/monitor/devices",
+            get(monitor_list_devices_handler).post(monitor_add_device_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id",
+            delete(monitor_delete_device_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id/snapshot",
+            get(monitor_device_snapshot_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id/history",
+            get(monitor_device_history_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id/alerts",
+            get(monitor_device_alerts_handler).delete(monitor_device_clear_alerts_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id/thresholds",
+            post(monitor_device_update_thresholds_handler),
+        )
+        .route(
+            "/api/monitor/devices/:id/ml/insights",
+            get(monitor_device_ml_insights_handler),
+        )
+        // Machine Learning & Deep Learning (ONNX) API
+        .route("/api/ml/overview", get(ml_overview_handler))
+        .route("/api/ml/device/insights", get(ml_device_insights_handler))
+        .route("/api/ml/security/verdicts", get(ml_security_verdicts_handler))
+        .route(
+            "/api/ml/security/analyze-file",
+            post(ml_security_analyze_file_handler),
+        )
+        .route(
+            "/api/ml/backup/recommendations",
+            get(ml_backup_recommendations_handler),
+        )
+        .route("/api/ml/config", post(ml_update_config_handler))
+        .route("/api/ml/reload-models", post(ml_reload_models_handler))
         // Self-Update routes
         .route("/api/update/check", get(check_update_handler))
         .route("/api/update/config", post(save_update_config_handler))
@@ -988,12 +1047,25 @@ async fn service_action_handler(
     }
 }
 
-fn find_windows_installer(config_path: &std::path::Path) -> Option<(PathBuf, &'static str)> {
+fn find_windows_installer(
+    config_path: &std::path::Path,
+    local_binary_path: &str,
+) -> Option<(PathBuf, &'static str)> {
     let filenames = [
         ("KevbeanBackupAgent-Setup.exe", "KevbeanBackupAgent-Setup.exe"),
         ("KevbeanBackupAgent-Setup.msi", "KevbeanBackupAgent-Setup.msi"),
     ];
     let mut dirs = Vec::new();
+    let local_trimmed = local_binary_path.trim();
+    if !local_trimmed.is_empty() {
+        let lp = PathBuf::from(local_trimmed);
+        if let Some(parent) = lp.parent() {
+            if !parent.as_os_str().is_empty() {
+                dirs.push(parent.to_path_buf());
+                dirs.push(parent.join("dist"));
+            }
+        }
+    }
     if let Some(parent) = config_path.parent() {
         if !parent.as_os_str().is_empty() {
             dirs.push(parent.join("dist"));
@@ -1078,12 +1150,15 @@ fn find_exe_path(config_path: &std::path::Path) -> Option<PathBuf> {
 }
 
 async fn download_info_handler(State(state): State<SharedState>) -> impl IntoResponse {
-    let config_path = {
+    let (config_path, local_binary_path) = {
         let guard = state.lock().await;
-        guard.config_path.clone()
+        (
+            guard.config_path.clone(),
+            guard.config.update.local_binary_path.clone(),
+        )
     };
 
-    let installer = find_windows_installer(&config_path);
+    let installer = find_windows_installer(&config_path, &local_binary_path);
     let msi_path = find_msi_path(&config_path);
     let exe_path = find_exe_path(&config_path);
 
@@ -1138,11 +1213,14 @@ async fn download_service_script_handler() -> Response {
 }
 
 async fn download_installer_handler(State(state): State<SharedState>) -> Response {
-    let config_path = {
+    let (config_path, local_binary_path) = {
         let guard = state.lock().await;
-        guard.config_path.clone()
+        (
+            guard.config_path.clone(),
+            guard.config.update.local_binary_path.clone(),
+        )
     };
-    match find_windows_installer(&config_path) {
+    match find_windows_installer(&config_path, &local_binary_path) {
         Some((path, name)) => serve_attachment(path, name).await,
         None => (
             StatusCode::NOT_FOUND,
@@ -1775,4 +1853,875 @@ async fn edr_scan_handler(
         })),
     )
         .into_response()
+}
+
+// ============================================================================
+// Device Monitoring & Multi-Device Telemetry HTTP Handlers
+// ============================================================================
+
+#[derive(Debug, Deserialize)]
+struct MonitorHistoryQuery {
+    range: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct MonitorAlertsQuery {
+    hours: Option<u64>,
+    limit: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AddMonitoredDeviceRequest {
+    name: String,
+    base_url: String,
+    #[serde(default)]
+    notes: String,
+}
+
+fn build_monitor_http_client() -> Result<reqwest::Client, reqwest::Error> {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .connect_timeout(std::time::Duration::from_millis(1500))
+        .build()
+}
+
+fn normalize_remote_base_url(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return Err("URL device tidak boleh kosong.".to_string());
+    }
+    let with_scheme = if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        trimmed.to_string()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let parsed = reqwest::Url::parse(&with_scheme)
+        .map_err(|e| format!("Format URL tidak valid ({with_scheme}): {e}"))?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("URL hanya mendukung skema http:// atau https://.".to_string()),
+    }
+    if parsed.host_str().is_none() {
+        return Err("URL harus menyertakan hostname atau IP address.".to_string());
+    }
+    Ok(with_scheme.trim_end_matches('/').to_string())
+}
+
+async fn resolve_remote_device_url(
+    state: &SharedState,
+    id_str: &str,
+) -> Result<Option<String>, (StatusCode, String)> {
+    if id_str.eq_ignore_ascii_case("local") {
+        return Ok(None);
+    }
+    let id: i64 = id_str
+        .parse()
+        .map_err(|_| (StatusCode::BAD_REQUEST, "ID device tidak valid.".to_string()))?;
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+    match tokio::task::spawn_blocking(move || db.get_monitored_device(id)).await {
+        Ok(Ok(Some(rec))) => Ok(Some(rec.base_url)),
+        Ok(Ok(None)) => Err((
+            StatusCode::NOT_FOUND,
+            format!("Device #{id} tidak ditemukan."),
+        )),
+        Ok(Err(err)) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Gagal membaca device #{id}: {err}"),
+        )),
+        Err(err) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Internal task error: {err}"),
+        )),
+    }
+}
+
+async fn monitor_local_snapshot_handler(State(state): State<SharedState>) -> Response {
+    let monitor = {
+        let guard = state.lock().await;
+        guard.monitor.clone()
+    };
+    let Some(monitor) = monitor else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul Device Monitor belum aktif." })),
+        )
+            .into_response();
+    };
+    match monitor.latest_snapshot().await {
+        Some(snap) => (StatusCode::OK, Json(snap)).into_response(),
+        None => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Menunggu sampel metrik pertama..." })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_local_history_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<MonitorHistoryQuery>,
+) -> Response {
+    let monitor = {
+        let guard = state.lock().await;
+        guard.monitor.clone()
+    };
+    let Some(monitor) = monitor else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul Device Monitor belum aktif." })),
+        )
+            .into_response();
+    };
+
+    let range = query
+        .range
+        .unwrap_or_else(|| "24h".to_string())
+        .trim()
+        .to_lowercase();
+    match monitor.history_points(&range).await {
+        Ok(points) => (
+            StatusCode::OK,
+            Json(json!({
+                "range": range,
+                "count": points.len(),
+                "points": points,
+            })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca riwayat metrik: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_local_alerts_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<MonitorAlertsQuery>,
+) -> Response {
+    let (db, monitor) = {
+        let guard = state.lock().await;
+        (guard.db.clone(), guard.monitor.clone())
+    };
+    let hours = query.hours.unwrap_or(24).clamp(1, 168);
+    let limit = query.limit.unwrap_or(150).clamp(1, 500);
+    let since_epoch = Utc::now().timestamp() - (hours as i64 * 3600);
+
+    let (active_alerts, thresholds) = match monitor {
+        Some(m) => {
+            let snap = m.latest_snapshot().await;
+            let cfg = m.get_config().await;
+            (
+                snap.map(|s| s.active_alerts).unwrap_or_default(),
+                cfg.thresholds.normalized(),
+            )
+        }
+        None => (Vec::new(), MonitorThresholds::default()),
+    };
+
+    match tokio::task::spawn_blocking(move || db.list_monitor_alerts(since_epoch, limit)).await {
+        Ok(Ok(history)) => (
+            StatusCode::OK,
+            Json(json!({
+                "active_alerts": active_alerts,
+                "history": history,
+                "thresholds": thresholds,
+            })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membaca riwayat alert: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_local_clear_alerts_handler(State(state): State<SharedState>) -> Response {
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+    match tokio::task::spawn_blocking(move || db.clear_monitor_alerts()).await {
+        Ok(Ok(deleted)) => (
+            StatusCode::OK,
+            Json(json!({
+                "deleted": deleted,
+                "message": format!("{deleted} riwayat peringatan berhasil dibersihkan.")
+            })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal membersihkan riwayat alert: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_local_get_thresholds_handler(State(state): State<SharedState>) -> Response {
+    let thresholds = {
+        let guard = state.lock().await;
+        guard.config.monitor.thresholds.normalized()
+    };
+    (StatusCode::OK, Json(thresholds)).into_response()
+}
+
+async fn monitor_local_update_thresholds_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<MonitorThresholds>,
+) -> Response {
+    let normalized = req.normalized();
+    let (config_path, config_to_save, monitor_opt) = {
+        let mut guard = state.lock().await;
+        guard.config.monitor.thresholds = normalized.clone();
+        (
+            guard.config_path.clone(),
+            guard.config.clone(),
+            guard.monitor.clone(),
+        )
+    };
+
+    if let Some(monitor) = monitor_opt {
+        monitor.update_thresholds(normalized.clone()).await;
+    }
+
+    if let Err(err) = config_to_save.save(&config_path) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menyimpan batas peringatan ke config.toml: {err}") })),
+        )
+            .into_response();
+    }
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "thresholds": normalized,
+            "message": "Batas peringatan (thresholds) berhasil diperbarui dan disimpan."
+        })),
+    )
+        .into_response()
+}
+
+async fn monitor_list_devices_handler(State(state): State<SharedState>) -> Response {
+    let (db, monitor_opt) = {
+        let guard = state.lock().await;
+        (guard.db.clone(), guard.monitor.clone())
+    };
+
+    let mut cards: Vec<DeviceSummaryCard> = Vec::new();
+
+    // 1. Always add local host card first
+    if let Some(monitor) = monitor_opt {
+        if let Some(snap) = monitor.latest_snapshot().await {
+            cards.push(system_monitor::summary_from_local_snapshot(&snap));
+        } else {
+            cards.push(DeviceSummaryCard {
+                device_id: "local".to_string(),
+                is_local: true,
+                name: "This Device (Loading...)".to_string(),
+                base_url: None,
+                notes: "Local Agent".to_string(),
+                online: true,
+                error: None,
+                health_status: "HEALTHY".to_string(),
+                hostname: "localhost".to_string(),
+                os_name: std::env::consts::OS.to_string(),
+                uptime_secs: 0,
+                cpu_pct: 0.0,
+                ram_pct: 0.0,
+                disk_max_pct: 0.0,
+                max_temp_c: None,
+                battery_present: false,
+                battery_pct: None,
+                battery_state: None,
+                active_alert_count: 0,
+                critical_alert_count: 0,
+                last_updated: None,
+            });
+        }
+    }
+
+    // 2. Poll all registered remote devices concurrently
+    let remotes = match tokio::task::spawn_blocking(move || db.list_monitored_devices()).await {
+        Ok(Ok(list)) => list,
+        _ => Vec::new(),
+    };
+
+    if !remotes.is_empty() {
+        let client = build_monitor_http_client().ok();
+        let mut tasks = Vec::with_capacity(remotes.len());
+        for dev in remotes {
+            let client_opt = client.clone();
+            tasks.push(tokio::spawn(async move {
+                let url = format!("{}/api/monitor/snapshot", dev.base_url.trim_end_matches('/'));
+                let fetch_res = match client_opt {
+                    Some(c) => match c.get(&url).send().await {
+                        Ok(resp) if resp.status().is_success() => {
+                            resp.json::<DeviceSnapshot>().await.map_err(|e| format!("Invalid JSON: {e}"))
+                        }
+                        Ok(resp) => Err(format!("HTTP {}", resp.status().as_u16())),
+                        Err(e) => Err(format!("Unreachable: {e}")),
+                    },
+                    None => Err("HTTP client unavailable".to_string()),
+                };
+
+                match fetch_res {
+                    Ok(snap) => {
+                        let disk_max_pct = snap
+                            .disks
+                            .iter()
+                            .map(|d| d.usage_pct)
+                            .fold(0.0_f32, f32::max);
+                        let crit_cnt = snap
+                            .active_alerts
+                            .iter()
+                            .filter(|a| a.severity == "CRITICAL")
+                            .count();
+                        DeviceSummaryCard {
+                            device_id: dev.id.to_string(),
+                            is_local: false,
+                            name: dev.name,
+                            base_url: Some(dev.base_url),
+                            notes: dev.notes,
+                            online: true,
+                            error: None,
+                            health_status: snap.health_status,
+                            hostname: snap.system.hostname,
+                            os_name: snap.system.os_name,
+                            uptime_secs: snap.system.uptime_secs,
+                            cpu_pct: snap.cpu.total_usage_pct,
+                            ram_pct: snap.memory.usage_pct,
+                            disk_max_pct,
+                            max_temp_c: snap.max_temp_c,
+                            battery_present: snap.battery.present,
+                            battery_pct: snap.battery.charge_pct,
+                            battery_state: Some(snap.battery.state),
+                            active_alert_count: snap.active_alerts.len(),
+                            critical_alert_count: crit_cnt,
+                            last_updated: Some(snap.timestamp),
+                        }
+                    }
+                    Err(err_msg) => DeviceSummaryCard {
+                        device_id: dev.id.to_string(),
+                        is_local: false,
+                        name: dev.name,
+                        base_url: Some(dev.base_url),
+                        notes: dev.notes,
+                        online: false,
+                        error: Some(err_msg),
+                        health_status: "OFFLINE".to_string(),
+                        hostname: "—".to_string(),
+                        os_name: "—".to_string(),
+                        uptime_secs: 0,
+                        cpu_pct: 0.0,
+                        ram_pct: 0.0,
+                        disk_max_pct: 0.0,
+                        max_temp_c: None,
+                        battery_present: false,
+                        battery_pct: None,
+                        battery_state: None,
+                        active_alert_count: 0,
+                        critical_alert_count: 0,
+                        last_updated: None,
+                    },
+                }
+            }));
+        }
+
+        for t in tasks {
+            if let Ok(card) = t.await {
+                cards.push(card);
+            }
+        }
+    }
+
+    let total_alerts: usize = cards.iter().map(|c| c.active_alert_count).sum();
+    let total_critical: usize = cards.iter().map(|c| c.critical_alert_count).sum();
+
+    (
+        StatusCode::OK,
+        Json(json!({
+            "devices": cards,
+            "total_devices": cards.len(),
+            "total_active_alerts": total_alerts,
+            "total_critical_alerts": total_critical,
+        })),
+    )
+        .into_response()
+}
+
+async fn monitor_add_device_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<AddMonitoredDeviceRequest>,
+) -> Response {
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Nama device tidak boleh kosong." })),
+        )
+            .into_response();
+    }
+    let normalized_url = match normalize_remote_base_url(&req.base_url) {
+        Ok(u) => u,
+        Err(msg) => {
+            return (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response();
+        }
+    };
+    let notes = req.notes.trim().to_string();
+    let created_at = Utc::now().to_rfc3339();
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+
+    match tokio::task::spawn_blocking(move || {
+        db.insert_monitored_device(&name, &normalized_url, &notes, &created_at)
+    })
+    .await
+    {
+        Ok(Ok(device)) => (
+            StatusCode::CREATED,
+            Json(json!({
+                "device": device,
+                "message": "Device berhasil ditambahkan ke daftar monitoring."
+            })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": format!("{err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_delete_device_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+) -> Response {
+    if id_str.eq_ignore_ascii_case("local") {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Device lokal tidak dapat dihapus." })),
+        )
+            .into_response();
+    }
+    let Ok(id) = id_str.parse::<i64>() else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "ID device tidak valid." })),
+        )
+            .into_response();
+    };
+    let db = {
+        let guard = state.lock().await;
+        guard.db.clone()
+    };
+    match tokio::task::spawn_blocking(move || db.delete_monitored_device(id)).await {
+        Ok(Ok(true)) => (
+            StatusCode::OK,
+            Json(json!({ "message": format!("Device #{id} dihapus dari daftar monitoring.") })),
+        )
+            .into_response(),
+        Ok(Ok(false)) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": format!("Device #{id} tidak ditemukan.") })),
+        )
+            .into_response(),
+        Ok(Err(err)) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menghapus device: {err}") })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Internal task error: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn proxy_remote_json(
+    method: reqwest::Method,
+    url: &str,
+    body: Option<serde_json::Value>,
+) -> Response {
+    let client = match build_monitor_http_client() {
+        Ok(c) => c,
+        Err(err) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("HTTP client error: {err}") })),
+            )
+                .into_response();
+        }
+    };
+
+    let mut req = client.request(method, url);
+    if let Some(b) = body {
+        req = req.json(&b);
+    }
+
+    match req.send().await {
+        Ok(resp) => {
+            let status = StatusCode::from_u16(resp.status().as_u16())
+                .unwrap_or(StatusCode::BAD_GATEWAY);
+            match resp.json::<serde_json::Value>().await {
+                Ok(val) => (status, Json(val)).into_response(),
+                Err(err) => (
+                    StatusCode::BAD_GATEWAY,
+                    Json(json!({ "error": format!("Respon remote device tidak valid: {err}") })),
+                )
+                    .into_response(),
+            }
+        }
+        Err(err) => (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "error": format!("Tidak dapat menghubungi remote device ({url}): {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn monitor_device_snapshot_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => monitor_local_snapshot_handler(State(state)).await,
+        Ok(Some(base)) => {
+            proxy_remote_json(
+                reqwest::Method::GET,
+                &format!("{base}/api/monitor/snapshot"),
+                None,
+            )
+            .await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn monitor_device_history_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+    Query(query): Query<MonitorHistoryQuery>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => monitor_local_history_handler(State(state), Query(query)).await,
+        Ok(Some(base)) => {
+            let range = query.range.unwrap_or_else(|| "24h".to_string());
+            let url = format!("{base}/api/monitor/history?range={range}");
+            proxy_remote_json(reqwest::Method::GET, &url, None).await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn monitor_device_alerts_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+    Query(query): Query<MonitorAlertsQuery>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => monitor_local_alerts_handler(State(state), Query(query)).await,
+        Ok(Some(base)) => {
+            let hours = query.hours.unwrap_or(24);
+            let limit = query.limit.unwrap_or(150);
+            let url = format!("{base}/api/monitor/alerts?hours={hours}&limit={limit}");
+            proxy_remote_json(reqwest::Method::GET, &url, None).await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn monitor_device_clear_alerts_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => monitor_local_clear_alerts_handler(State(state)).await,
+        Ok(Some(base)) => {
+            proxy_remote_json(
+                reqwest::Method::DELETE,
+                &format!("{base}/api/monitor/alerts"),
+                None,
+            )
+            .await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn monitor_device_update_thresholds_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+    Json(req): Json<MonitorThresholds>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => monitor_local_update_thresholds_handler(State(state), Json(req)).await,
+        Ok(Some(base)) => {
+            let body = serde_json::to_value(&req).unwrap_or_else(|_| json!({}));
+            proxy_remote_json(
+                reqwest::Method::POST,
+                &format!("{base}/api/monitor/thresholds"),
+                Some(body),
+            )
+            .await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+// ============================================================================
+// Machine Learning & Deep Learning (ONNX) HTTP Handlers
+// ============================================================================
+
+#[derive(Debug, Deserialize)]
+struct MlAnalyzeFileRequest {
+    path: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct MlVerdictsQuery {
+    limit: Option<i64>,
+}
+
+async fn ml_overview_handler(State(state): State<SharedState>) -> Response {
+    let ml_opt = {
+        let guard = state.lock().await;
+        guard.ml.clone()
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    let ov = ml.overview().await;
+    (StatusCode::OK, Json(ov)).into_response()
+}
+
+async fn ml_device_insights_handler(State(state): State<SharedState>) -> Response {
+    let ml_opt = {
+        let guard = state.lock().await;
+        guard.ml.clone()
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    let (latest, anomalies) = ml.device_insights().await;
+    let cfg = ml.get_config().await;
+    (
+        StatusCode::OK,
+        Json(json!({
+            "enabled": cfg.enabled,
+            "config": cfg,
+            "insights": latest,
+            "anomalies_24h": anomalies,
+        })),
+    )
+        .into_response()
+}
+
+async fn monitor_device_ml_insights_handler(
+    State(state): State<SharedState>,
+    AxumPath(id_str): AxumPath<String>,
+) -> Response {
+    match resolve_remote_device_url(&state, &id_str).await {
+        Ok(None) => ml_device_insights_handler(State(state)).await,
+        Ok(Some(base)) => {
+            proxy_remote_json(
+                reqwest::Method::GET,
+                &format!("{base}/api/ml/device/insights"),
+                None,
+            )
+            .await
+        }
+        Err((code, msg)) => (code, Json(json!({ "error": msg }))).into_response(),
+    }
+}
+
+async fn ml_security_verdicts_handler(
+    State(state): State<SharedState>,
+    Query(query): Query<MlVerdictsQuery>,
+) -> Response {
+    let ml_opt = {
+        let guard = state.lock().await;
+        guard.ml.clone()
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    let limit = query.limit.unwrap_or(100).clamp(1, 300);
+    let (verdicts, guard_status, model_source) = ml.security_verdicts(limit).await;
+    let cfg = ml.get_config().await;
+    (
+        StatusCode::OK,
+        Json(json!({
+            "enabled": cfg.enabled,
+            "config": cfg,
+            "model_source": model_source,
+            "ransomware_guard": guard_status,
+            "verdicts": verdicts,
+        })),
+    )
+        .into_response()
+}
+
+async fn ml_security_analyze_file_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<MlAnalyzeFileRequest>,
+) -> Response {
+    let ml_opt = {
+        let guard = state.lock().await;
+        guard.ml.clone()
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    let raw = req.path.trim().trim_matches('"');
+    if raw.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Path file tidak boleh kosong." })),
+        )
+            .into_response();
+    }
+    let path = PathBuf::from(raw);
+    if !path.is_file() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": format!("File tidak ditemukan: {}", path.display()) })),
+        )
+            .into_response();
+    }
+    match ml.analyze_file_on_demand(path).await {
+        Ok(analysis) => (StatusCode::OK, Json(analysis)).into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menganalisis file dengan AI: {err}") })),
+        )
+            .into_response(),
+    }
+}
+
+async fn ml_backup_recommendations_handler(State(state): State<SharedState>) -> Response {
+    let (ml_opt, monitor_opt, repo_path) = {
+        let guard = state.lock().await;
+        (
+            guard.ml.clone(),
+            guard.monitor.clone(),
+            guard.config.repository.path.clone(),
+        )
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    let recs = ml
+        .smart_backup_recommendations(monitor_opt.as_deref(), &repo_path)
+        .await;
+    (StatusCode::OK, Json(recs)).into_response()
+}
+
+async fn ml_update_config_handler(
+    State(state): State<SharedState>,
+    Json(req): Json<MlConfig>,
+) -> Response {
+    let normalized = req.normalized();
+    let (config_path, config_to_save, ml_opt) = {
+        let mut guard = state.lock().await;
+        guard.config.ml = normalized.clone();
+        (
+            guard.config_path.clone(),
+            guard.config.clone(),
+            guard.ml.clone(),
+        )
+    };
+    if let Some(ml) = ml_opt {
+        ml.update_config(normalized.clone()).await;
+    }
+    if let Err(err) = config_to_save.save(&config_path) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal menyimpan konfigurasi AI ke config.toml: {err}") })),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "config": normalized,
+            "message": "Konfigurasi AI/ML berhasil diperbarui dan disimpan."
+        })),
+    )
+        .into_response()
+}
+
+async fn ml_reload_models_handler(State(state): State<SharedState>) -> Response {
+    let ml_opt = {
+        let guard = state.lock().await;
+        guard.ml.clone()
+    };
+    let Some(ml) = ml_opt else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": "Modul AI/ML belum aktif." })),
+        )
+            .into_response();
+    };
+    match ml.reload_models().await {
+        Ok((ae_src, mal_src)) => (
+            StatusCode::OK,
+            Json(json!({
+                "autoencoder_model": ae_src,
+                "malware_model": mal_src,
+                "message": "Model Deep Learning (.onnx) berhasil dimuat ulang."
+            })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("Gagal memuat ulang model ONNX: {err}") })),
+        )
+            .into_response(),
+    }
 }

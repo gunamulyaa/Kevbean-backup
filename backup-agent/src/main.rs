@@ -2,9 +2,11 @@ mod backup;
 mod config;
 mod db;
 mod edr;
+mod ml;
 mod restore;
 mod scheduler;
 mod service;
+mod system_monitor;
 mod updater;
 mod web;
 
@@ -179,6 +181,35 @@ pub async fn run_agent_runtime(
         shutdown_tx,
     )));
 
+    // Jalankan modul Device Monitor (CPU, RAM, ROM, Network, Battery, Suhu & 24h SQLite history)
+    let monitor_runtime = system_monitor::DeviceMonitorRuntime::new(
+        config.monitor.clone(),
+        db.clone(),
+    );
+    {
+        let mut guard = shared_state.lock().await;
+        guard.monitor = Some(Arc::clone(&monitor_runtime));
+    }
+    let monitor_handles = monitor_runtime.start_workers(shutdown_rx.clone());
+
+    // Jalankan modul Machine Learning & Deep Learning (ONNX) secara fault-isolated
+    let mut ml_handle = None;
+    match ml::MlRuntime::initialize(config.ml.clone(), db.clone(), &config_path) {
+        Ok(ml_rt) => {
+            {
+                let mut guard = shared_state.lock().await;
+                guard.ml = Some(Arc::clone(&ml_rt));
+            }
+            ml_handle = Some(ml_rt.start_worker(Arc::clone(&monitor_runtime), shutdown_rx.clone()));
+            println!("[ml] Modul AI/ML & Deep Learning (ONNX) aktif.");
+        }
+        Err(err) => {
+            eprintln!(
+                "[ml] Peringatan: modul AI/ML gagal diinisialisasi (backup & monitoring tetap aktif): {err:#}"
+            );
+        }
+    }
+
     // Jalankan modul EDR / Antivirus / Vulnerability Scanner secara terisolasi (fault-isolated):
     // jika terjadi error saat inisialisasi EDR, backup dan web dashboard tetap berjalan normal.
     let mut edr_handles = Vec::new();
@@ -229,6 +260,12 @@ pub async fn run_agent_runtime(
         .context("Server Axum berhenti karena error")?;
 
     let _ = scheduler_handle.await;
+    for handle in monitor_handles {
+        let _ = handle.await;
+    }
+    if let Some(h) = ml_handle {
+        let _ = h.await;
+    }
     for handle in edr_handles {
         let _ = handle.await;
     }
