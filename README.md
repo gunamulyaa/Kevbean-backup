@@ -1,4 +1,4 @@
-# Kevbean Backup — All-in-One Backup, Device Monitor, EDR & Embedded AI Agent
+<img width="936" height="434" alt="image" src="https://github.com/user-attachments/assets/69ba4689-c715-48e2-9e4d-7b6444f99dff" /># Kevbean Backup — All-in-One Backup, Device Monitor, EDR & Embedded AI Agent
 
 **Kevbean Backup** (`kevbean-backup`) is a lightweight, single-binary **Rust** desktop and server agent that unifies five essential capabilities behind a modern, beginner-friendly Web Dashboard (`http://127.0.0.1:8080`, **Light & Dark Mode**):
 
@@ -88,13 +88,18 @@ Every component was chosen for **low overhead, reliability, offline-first operat
 ## Dashboard Preview
 
 ### Backup & History Dashboard
-![Kevbean Backup Dashboard](docs/screenshots/dashboard-backup.png)
+<img width="931" height="432" alt="image" src="https://github.com/user-attachments/assets/8fc52c69-b3aa-4241-bde5-669e62ee7742" />
 
 ### Security & EDR Console (Real-Time Monitor, Threat Feeds & Alerts)
-![Security and EDR Console](docs/screenshots/dashboard-edr.png)
+<img width="936" height="434" alt="image" src="https://github.com/user-attachments/assets/8e2f87f3-8274-4a0a-b0f1-23b88d91e015" />
 
-### Vulnerabilities (CVE), IOC & Listening Ports Audit
-![Vulnerabilities IOC and Open Ports](docs/screenshots/dashboard-edr-vulns.png)
+### Device Monitor
+<img width="935" height="433" alt="image" src="https://github.com/user-attachments/assets/7cd694ae-e190-41dd-9963-ac00dce23857" />
+
+
+### Settings
+<img width="936" height="437" alt="image" src="https://github.com/user-attachments/assets/d2c95e4f-5a25-4e64-8a27-c9e709511aeb" />
+
 
 ---
 
